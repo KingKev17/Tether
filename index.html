@@ -1,0 +1,3646 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TETHER</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>/* A single dark look: the game is a night scene in every theme.
+   Layout: full-bleed canvas; menus float on a left-weighted scrim. */
+:root {
+  --bg: #04070f; --fg: #eaf4ff; --dim: #93a7c4; --line: rgba(160, 200, 255, 0.18);
+  --panel: rgba(7, 12, 26, 0.86); --accent: #4fe3ff; --accent2: #ff5fa2; --danger: #ff5a74;
+  --display: "Chakra Petch", "Eurostile", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--display); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#app { position: relative; width: 100%; height: 100%; overflow: hidden; }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+body.playing:not(.touching) #game { cursor: crosshair; }
+#vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .55) 100%); }
+
+button { font: 600 15px var(--display); color: var(--fg); background: rgba(20, 34, 62, 0.82); border: 1px solid var(--line); padding: 10px 18px; cursor: pointer; letter-spacing: 0.03em; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); transition: background .12s, border-color .12s, transform .08s; }
+button:hover:not(:disabled) { background: rgba(38, 62, 104, 0.95); border-color: var(--accent); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #031019; }
+button.primary:hover:not(:disabled) { background: #fff; }
+button.primary:focus-visible { outline-color: #031019; }
+button.danger { border-color: var(--danger); color: #ffc2cc; }
+kbd { font: 500 11px var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; padding: 1px 5px; color: var(--dim); }
+h1, h2, h3 { margin: 0; text-wrap: balance; letter-spacing: 0.02em; }
+h2 { font-size: 30px; } h3 { font-size: 22px; margin: 6px 0; }
+p { margin: 8px 0; max-width: 64ch; }
+time, td, dd, .time, #timer, #split { font-variant-numeric: tabular-nums; font-family: var(--mono); }
+
+#screen { position: absolute; inset: 0; overflow: auto; background: linear-gradient(100deg, rgba(3, 6, 14, .93) 0%, rgba(3, 6, 14, .72) 55%, rgba(3, 6, 14, .35) 100%); animation: fade .25s ease; }
+@keyframes fade { from { opacity: .2; } }
+
+.title { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding-block: 28px; padding-left: max(7vw, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.title h1 { font-size: clamp(60px, 13vw, 150px); line-height: .9; font-weight: 700; letter-spacing: .09em; position: relative; width: fit-content; max-width: 100%; }
+.title h1 span { display: block; color: #fff; text-shadow: 0 0 26px color-mix(in srgb, var(--accent) 70%, transparent); }
+/* The rope: a line strung from an anchor, swinging under the wordmark. */
+.title h1::before, .title h1::after { content: ""; position: absolute; }
+.title h1::before { left: 4px; right: 12%; bottom: -14px; height: 2px; background: linear-gradient(90deg, var(--accent), var(--accent) 70%, transparent); }
+.title h1::after { right: 12%; bottom: -20px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--accent); background: var(--bg); box-shadow: 0 0 18px var(--accent); }
+.lede { font-size: 20px; color: var(--dim); margin: 36px 0 22px; }
+.menu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(440px, 100%); }
+.menu .big { grid-column: 1 / -1; font-size: 24px; padding-block: 14px; text-align: left; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.menu .big small { font-size: 14px; font-weight: 400; }
+.stat { color: var(--dim); font-size: 13px; }
+
+.page { max-width: 1060px; margin: 0 auto; padding-block: 18px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.page.narrow { max-width: 780px; }
+.page header { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; flex-wrap: wrap; }
+.page header .stat { margin-left: auto; }
+.worlds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.world { text-align: left; border-top: 3px solid var(--w); display: flex; flex-direction: column; min-width: 0; }
+.world[aria-selected="true"] { background: color-mix(in srgb, var(--w) 24%, #0a1226); border-color: var(--w); }
+.world small { color: var(--dim); font-weight: 400; }
+.select { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; margin-top: 18px; align-items: start; }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.card { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; text-align: left; padding-block: 14px; }
+.card.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, #0a1226); }
+.card.locked { opacity: .55; }
+.code { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.meta { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--dim); }
+.meta time { min-width: 52px; text-align: right; }
+.detail, .panel { background: var(--panel); border: 1px solid var(--line); padding: 20px 22px; min-width: 0; }
+.tag { margin: 0; font-size: 13px; color: var(--accent); }
+.diff { display: flex; gap: 12px; align-items: center; color: var(--dim); font-size: 13px; flex-wrap: wrap; }
+.pips { display: inline-flex; gap: 3px; }
+.pips b { width: 9px; height: 14px; background: rgba(160, 200, 255, .16); transform: skewX(-18deg); }
+.pips b.on { background: var(--accent); } .pips b.on:nth-child(n+5) { background: #ffc247; } .pips b.on:nth-child(n+8) { background: var(--danger); }
+.medals { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 6px; text-align: left; }
+.medals li { display: grid; grid-template-columns: 18px 56px 1fr; gap: 10px; align-items: center; color: var(--dim); font-size: 14px; }
+.medals li.got { color: var(--fg); }
+.medals li.new { animation: pop .5s ease both; }
+.medals li.new:nth-child(2) { animation-delay: .15s; } .medals li.new:nth-child(3) { animation-delay: .3s; }
+@keyframes pop { 50% { transform: translateX(10px) scale(1.04); } }
+.medal { display: inline-block; width: 12px; height: 12px; transform: rotate(45deg); border: 1.5px solid rgba(160, 200, 255, .35); flex: none; margin: 0 2px; }
+.medal.on.clear { background: #6ef2ff; border-color: #fff; box-shadow: 0 0 9px #6ef2ff; }
+.medal.on.swift { background: #ffd34d; border-color: #fff; box-shadow: 0 0 9px #ffd34d; }
+.medal.on.core { background: #ff5fa2; border-color: #fff; box-shadow: 0 0 9px #ff5fa2; }
+dl { display: flex; gap: 28px; margin: 14px 0; flex-wrap: wrap; }
+dt { font-size: 12px; color: var(--dim); } dd { margin: 0; font-size: 20px; font-weight: 700; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.row .primary { min-width: 140px; }
+.note { color: var(--dim); font-size: 13px; }
+.runs { list-style: none; padding: 0; display: grid; gap: 8px; }
+.runs li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; }
+.runs small { display: block; color: var(--dim); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--dim); font-weight: 600; }
+td { font-family: var(--display); } td:not(:first-child) { font-size: 13px; }
+.nowrap { white-space: nowrap; }
+.tips { padding-left: 18px; } .tips li { margin: 5px 0; }
+.legend b { color: var(--c); }
+.settings { display: grid; gap: 12px; margin: 14px 0; }
+.settings label { display: grid; grid-template-columns: 150px minmax(0, 280px); align-items: center; gap: 12px; }
+.settings label.check { display: flex; }
+input[type="range"] { accent-color: var(--accent); width: 100%; }
+input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
+
+#hud { position: absolute; inset: 0; pointer-events: none; }
+#hud button { pointer-events: auto; }
+.hud-left { position: absolute; top: 10px; left: calc(14px + env(safe-area-inset-left, 0px)); text-shadow: 0 1px 6px #000; max-width: 34%; }
+#hud-name { font-weight: 700; font-size: 17px; } #hud-sub { font-size: 12px; color: var(--dim); }
+.hud-mid { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 8px #000; white-space: nowrap; }
+#timer { font-size: 30px; font-weight: 700; line-height: 1.1; }
+#split { font-size: 12px; color: var(--dim); }
+#hud-items { display: flex; gap: 12px; justify-content: center; font-size: 13px; }
+.cells { color: #ffe96b; } .core { color: var(--accent2); }
+.hud-right { position: absolute; top: 10px; right: calc(12px + env(safe-area-inset-right, 0px)); display: flex; gap: 6px; }
+.hud-right button { width: 42px; height: 40px; padding: 0; font-size: 18px; }
+#practice-bar { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; padding-inline: 10px; }
+#practice-bar button { font-size: 12px; padding: 6px 10px; }
+#banner { position: absolute; left: 50%; top: 17%; transform: translateX(-50%); text-align: center; width: max-content; max-width: 92%; padding: 8px 22px 10px; background: rgba(4, 8, 18, .82); border-top: 2px solid var(--accent); }
+#banner b { display: block; font-size: 28px; line-height: 1.25; } #banner span { color: var(--dim); }
+#hint { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); font-size: 13px; color: var(--accent); white-space: nowrap; animation: breathe 1.4s ease-in-out infinite; text-shadow: 0 1px 6px #000; }
+@keyframes breathe { 50% { opacity: .4; } }
+body.touching #hint { bottom: 168px; }
+body.touching #practice-bar { bottom: auto; top: 84px; }
+body.touching #practice-bar kbd { display: none; }
+
+#touch { position: absolute; inset: 0; pointer-events: none; }
+.pad { position: absolute; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; pointer-events: auto; touch-action: none; }
+.pad.left { left: calc(12px + env(safe-area-inset-left, 0px)); grid-template-columns: 68px 68px; }
+.pad.right { right: calc(12px + env(safe-area-inset-right, 0px)); grid-template-columns: 76px 100px; align-items: end; }
+.pad button { height: 68px; padding: 0; font-size: 20px; background: rgba(14, 26, 52, .55); touch-action: none; clip-path: none; border-radius: 14px; }
+.pad button.small { height: 42px; font-size: 14px; }
+.pad.right button { font-size: 13px; height: 76px; }
+.pad.right button.grapple { height: 100px; border-radius: 50%; border: 2px solid var(--accent); }
+.pad button.held { background: color-mix(in srgb, var(--accent) 55%, transparent); border-color: #fff; }
+.pad button:hover:not(.held) { background: rgba(14, 26, 52, .55); }
+
+#overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(2, 4, 10, .62); padding: 14px; overflow: auto; animation: fade .2s ease; }
+.panel { width: min(480px, 100%); max-height: 100%; overflow: auto; border-top: 3px solid var(--accent); }
+.panel .time { font-size: 52px; font-weight: 700; margin: 4px 0; line-height: 1.1; }
+.stack { display: grid; gap: 8px; margin-top: 14px; }
+#toast { position: absolute; top: 128px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--accent); padding: 7px 14px; font-size: 14px; pointer-events: none; max-width: 92%; text-align: center; }
+
+@media (max-width: 760px) {
+  .worlds { grid-template-columns: 1fr 1fr; }
+  .select { grid-template-columns: minmax(0, 1fr); }
+  .detail { order: -1; }
+  .hud-left { top: 60px; max-width: 70%; }
+  .hud-mid { left: calc(14px + env(safe-area-inset-left, 0px)); transform: none; text-align: left; }
+  #hud-items { justify-content: flex-start; }
+  body.touching #practice-bar { top: 108px; }
+  #banner { top: 150px; }
+}
+@media (max-height: 520px) {
+  .title { justify-content: flex-start; }
+  .title h1 { font-size: 56px; } .lede { margin: 24px 0 12px; font-size: 16px; }
+  .menu { grid-template-columns: repeat(3, 1fr); width: min(520px, 100%); }
+  .menu button { padding-block: 7px; } .menu .big { padding-block: 8px; font-size: 19px; }
+  #banner b { font-size: 22px; }
+  .pad button { height: 54px; } .pad button.small { height: 34px; }
+  .pad.right button { height: 62px; } .pad.right button.grapple { height: 90px; }
+  body.touching #hint { bottom: 12px; }
+  #banner { top: 66px; padding-block: 4px 6px; font-size: 13px; }
+  body.touching #practice-bar { top: 12px; left: 200px; right: 116px; }
+  body.touching #practice-bar button { padding: 6px 7px; font-size: 11px; }
+  .panel { padding: 12px 16px; } .panel .time { font-size: 34px; } .panel .medals { margin: 6px 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+<main id="app">
+  <canvas id="game" aria-label="Game view"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <div id="hud" hidden>
+    <div class="hud-left"><div id="hud-name"></div><div id="hud-sub"></div></div>
+    <div class="hud-mid"><div id="timer">0.00</div><div id="split"></div><div id="hud-items"></div></div>
+    <div class="hud-right">
+      <button data-act="restart" aria-label="Restart level" title="Restart (R)">↻</button>
+      <button data-act="pause" aria-label="Pause" title="Pause (Esc)">Ⅱ</button>
+    </div>
+    <div id="practice-bar" hidden>
+      <button data-act="checkpoint">Set checkpoint <kbd>C</kbd></button>
+      <button data-act="clearCheckpoint">Clear <kbd>X</kbd></button>
+      <button data-act="slowmo">Speed <kbd>T</kbd></button>
+      <button data-act="ghost">Ghost <kbd>G</kbd></button>
+    </div>
+    <div id="banner" hidden></div>
+    <div id="hint" hidden></div>
+  </div>
+
+  <div id="touch" hidden>
+    <div class="pad left">
+      <button data-btn="up" class="small" aria-label="Reel in">▲</button>
+      <button data-btn="down" class="small" aria-label="Reel out">▼</button>
+      <button data-btn="left" aria-label="Move left">◀</button>
+      <button data-btn="right" aria-label="Move right">▶</button>
+    </div>
+    <div class="pad right">
+      <button data-btn="jump">JUMP</button>
+      <button data-btn="grapple" class="grapple">GRAPPLE</button>
+    </div>
+  </div>
+
+  <div id="screen"></div>
+  <div id="overlay" hidden></div>
+  <div id="toast" role="status" hidden></div>
+</main>
+<script>(() => {
+  // src/render/glow.js
+  var cache = /* @__PURE__ */ new Map();
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`;
+  }
+  function glow(ctx, x, y, r, color, alpha = 1) {
+    let img = cache.get(color);
+    if (!img) {
+      img = document.createElement("canvas");
+      img.width = img.height = 128;
+      const g = img.getContext("2d");
+      const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grd.addColorStop(0, hexA(color, 0.9));
+      grd.addColorStop(0.25, hexA(color, 0.35));
+      grd.addColorStop(1, hexA(color, 0));
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 128, 128);
+      cache.set(color, img);
+    }
+    const prev = ctx.globalAlpha, mode = ctx.globalCompositeOperation;
+    ctx.globalAlpha = prev * alpha;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+    ctx.globalAlpha = prev;
+    ctx.globalCompositeOperation = mode;
+  }
+  function seeded(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = a + 1831565813 >>> 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // src/core/config.js
+  var HZ = 120;
+  var DT = 1 / HZ;
+  var PHYS = {
+    gravity: 1400,
+    maxSpeed: 1200,
+    softSpeed: 780,
+    // above this, drag rises so speed stays readable
+    softDrag: 0.9,
+    radius: 12,
+    // solid collision
+    hurtRadius: 8,
+    // hazard collision (deliberately forgiving)
+    runSpeed: 300,
+    groundAccel: 2600,
+    groundFriction: 2400,
+    jumpSpeed: 540,
+    jumpCut: 0.5,
+    // velocity kept when jump is released early
+    coyote: 0.1,
+    jumpBuffer: 0.12,
+    airAccel: 720,
+    airSpeed: 330,
+    // air control cannot push you beyond this
+    airDrag: 0.02,
+    range: 300,
+    // grapple reach
+    attachBuffer: 0.16,
+    // a slightly early press still connects
+    minRope: 45,
+    reelSpeed: 190,
+    reelGain: 0.6,
+    // 1 = full conservation of angular momentum
+    pumpAccel: 470,
+    pumpMax: 760,
+    ropeDrag: 0.025,
+    snapKeep: 0.3,
+    // share of radial speed redirected when a rope snaps taut
+    releaseBoost: 1.07,
+    releaseCap: 800,
+    // the boost never pushes you past this
+    releaseSweep: 0.4,
+    // radians you must swing to earn the boost
+    releaseLift: 45,
+    releaseMinHold: 0.16,
+    releaseMinSpeed: 240,
+    zipAccel: 3600,
+    zipMax: 1100,
+    zipRelease: 34,
+    fragileLife: 0.75,
+    fragileRespawn: 2.2,
+    crumbleDelay: 0.4,
+    crumbleRespawn: 2.4
+  };
+  var clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  var TAU = Math.PI * 2;
+
+  // src/render/background.js
+  var TILE_W = 1600;
+  var TILE_H = 900;
+  function tile(paint) {
+    const c = document.createElement("canvas");
+    c.width = TILE_W;
+    c.height = TILE_H;
+    paint(c.getContext("2d"));
+    return c;
+  }
+  var SCENERY = {
+    skyline(g, th, d, rnd) {
+      const color = [th.far, th.mid, th.near][d];
+      let x = 10;
+      while (x < TILE_W - 90) {
+        const w = 46 + rnd() * 110, h = 150 + rnd() * (420 - d * 90), y = TILE_H - h - (2 - d) * 70;
+        g.fillStyle = color;
+        g.fillRect(x, y, w, TILE_H - y);
+        if (rnd() > 0.6) g.fillRect(x + w / 2 - 2, y - 50 * rnd() - 14, 4, 70);
+        g.fillStyle = hexA(rnd() > 0.85 ? th.accent : th.haze, 0.1 + d * 0.07);
+        for (let wy = y + 12; wy < TILE_H - 20; wy += 16) for (let wx = x + 8; wx < x + w - 10; wx += 13) if (rnd() > 0.82) g.fillRect(wx, wy, 5, 7);
+        g.fillStyle = hexA(th.haze, 0.18);
+        g.fillRect(x, y, w, 1.5);
+        x += w + 8 + rnd() * 40;
+      }
+    },
+    foundry(g, th, d, rnd) {
+      const color = [th.far, th.mid, th.near][d];
+      g.fillStyle = color;
+      g.strokeStyle = color;
+      for (let i = 0; i < 4 - d; i++) {
+        const x2 = 200 + rnd() * 1200, y = 200 + rnd() * 500, r = 70 + rnd() * 120, teeth = 10 + (rnd() * 8 | 0);
+        g.beginPath();
+        for (let k = 0; k < teeth * 4; k++) {
+          const a = k / (teeth * 4) * TAU, rr = k % 4 < 2 ? r : r * 0.86;
+          g.lineTo(x2 + Math.cos(a) * rr, y + Math.sin(a) * rr);
+        }
+        g.moveTo(x2 + r * 0.5, y);
+        g.arc(x2, y, r * 0.5, 0, TAU, true);
+        g.fill();
+        g.lineWidth = 12;
+        for (let k = 0; k < 4; k++) {
+          g.beginPath();
+          g.moveTo(x2, y);
+          g.lineTo(x2 + Math.cos(k * 1.57) * r * 0.6, y + Math.sin(k * 1.57) * r * 0.6);
+          g.stroke();
+        }
+      }
+      let x = 20;
+      while (x < TILE_W - 80) {
+        const w = 26 + rnd() * 40, h = 120 + rnd() * (330 - d * 60);
+        g.fillStyle = color;
+        g.fillRect(x, TILE_H - h, w, h);
+        g.fillRect(x - 6, TILE_H - h, w + 12, 14);
+        g.fillStyle = hexA(th.haze, 0.22);
+        g.fillRect(x + 4, TILE_H - h + 20, w - 8, 3);
+        x += w + 90 + rnd() * 170;
+      }
+      g.fillStyle = color;
+      for (let i = 0; i < 2; i++) {
+        const y = 40 + rnd() * 160 + d * 40;
+        g.fillRect(0, y, TILE_W, 10 + d * 4);
+        for (let px = 40; px < TILE_W; px += 200) g.fillRect(px, y - 5, 16, 20 + d * 4);
+      }
+    },
+    inversion(g, th, d, rnd) {
+      const color = [th.far, th.mid, th.near][d];
+      for (let i = 0; i < 9; i++) {
+        const x = 90 + i * 170 + rnd() * 60, w = 30 + rnd() * 70, h = 120 + rnd() * (320 - d * 50);
+        const top = i % 2 === 0, base = top ? 0 : TILE_H;
+        const tip = top ? h : TILE_H - h;
+        g.fillStyle = color;
+        g.beginPath();
+        g.moveTo(x - w, base);
+        g.lineTo(x, tip);
+        g.lineTo(x + w, base);
+        g.fill();
+        g.strokeStyle = hexA(th.haze, 0.18);
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(x - w, base);
+        g.lineTo(x, tip);
+        g.lineTo(x + w * 0.2, base);
+        g.stroke();
+      }
+      g.strokeStyle = hexA(th.haze, 0.08 + d * 0.03);
+      for (let i = 0; i < 4; i++) {
+        g.lineWidth = 2 + rnd() * 5;
+        g.beginPath();
+        g.ellipse(200 + rnd() * 1200, 250 + rnd() * 400, 60 + rnd() * 130, 14 + rnd() * 40, rnd() - 0.5, 0, TAU);
+        g.stroke();
+      }
+    },
+    void(g, th, d, rnd) {
+      const color = [th.far, th.mid, th.near][d];
+      if (d === 0) for (let i = 0; i < 220; i++) {
+        g.fillStyle = hexA("#d9fff0", rnd() * 0.5);
+        const s = rnd() * 2;
+        g.fillRect(rnd() * TILE_W, rnd() * TILE_H, s, s);
+      }
+      for (let i = 0; i < 6 - d; i++) {
+        const x = 150 + rnd() * 1300, y = 120 + rnd() * 660, s = 30 + rnd() * (150 - d * 30);
+        g.save();
+        g.translate(x, y);
+        g.rotate(rnd() * TAU);
+        g.fillStyle = color;
+        g.strokeStyle = hexA(th.haze, 0.16);
+        g.lineWidth = 1.5;
+        g.beginPath();
+        const n = 3 + (rnd() * 2 | 0);
+        for (let k = 0; k < n; k++) g.lineTo(Math.cos(k / n * TAU) * s, Math.sin(k / n * TAU) * s);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.restore();
+      }
+    }
+  };
+  var Background = class {
+    constructor(theme, key) {
+      this.th = theme;
+      this.key = key;
+      const rnd = seeded(key.length * 977 + key.charCodeAt(0));
+      this.layers = [0, 1, 2].map((d) => tile((g) => SCENERY[key](g, theme, d, rnd)));
+      this.motes = Array.from({ length: 70 }, () => ({ x: rnd() * 2e3, y: rnd() * 1200, z: 0.2 + rnd() * 0.8, s: rnd() }));
+    }
+    draw(ctx, W, H, cam, time, calm) {
+      const th = this.th;
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, th.sky[0]);
+      g.addColorStop(0.55, th.sky[1]);
+      g.addColorStop(1, th.sky[2]);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      const pulse = calm ? 0 : Math.sin(time * 0.4) * 0.04;
+      glow(ctx, W * 0.72 - cam.x * 0.02, H * 0.34, H * 0.62, th.haze, 0.2 + pulse);
+      const scale = H / 760;
+      for (let d = 0; d < 3; d++) {
+        const f = [0.08, 0.18, 0.34][d];
+        const tw = TILE_W * scale, th_ = TILE_H * scale;
+        let ox = -cam.x * f * scale % tw;
+        if (ox > 0) ox -= tw;
+        const oy = H - th_ + (330 - cam.y) * f * 0.5 * scale + d * 20 * scale;
+        for (let x = ox; x < W; x += tw) ctx.drawImage(this.layers[d], x, oy, tw + 1, th_);
+      }
+      const kind = this.key;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (const m of this.motes) {
+        const vx = kind === "skyline" ? -50 : kind === "void" ? 8 : 5;
+        const vy = kind === "skyline" ? 420 : kind === "foundry" ? -46 : kind === "inversion" ? -24 : 4;
+        const t = calm ? 0 : time;
+        const x = ((m.x + vx * t * m.z - cam.x * m.z * 0.5) % (W + 40) + W + 40) % (W + 40) - 20;
+        const y = ((m.y + vy * t * m.z - cam.y * m.z * 0.5) % (H + 40) + H + 40) % (H + 40) - 20;
+        ctx.fillStyle = hexA(th.mote, 0.12 + m.z * 0.3);
+        if (kind === "skyline") {
+          ctx.fillRect(x, y, 1, 9 * m.z + 3);
+        } else if (kind === "inversion") {
+          const s = 2 + m.s * 3;
+          ctx.beginPath();
+          ctx.moveTo(x, y - s * 2);
+          ctx.lineTo(x + s, y);
+          ctx.lineTo(x, y + s * 2);
+          ctx.lineTo(x - s, y);
+          ctx.fill();
+        } else {
+          const s = 1 + m.s * 2.2 * m.z;
+          ctx.fillRect(x, y, s, s);
+          if (kind === "foundry" && m.s > 0.8) glow(ctx, x, y, 10, th.mote, 0.5);
+        }
+      }
+      ctx.restore();
+    }
+  };
+
+  // src/render/themes.js
+  var THEMES = {
+    skyline: {
+      sky: ["#050a1c", "#0b1f3f", "#17395c"],
+      haze: "#2ad4ff",
+      far: "#0b1832",
+      mid: "#0a1228",
+      near: "#070c1c",
+      solid: "#0d1830",
+      edge: "#4fe3ff",
+      detail: "#1d3a63",
+      anchor: "#6ef2ff",
+      accent: "#ff5fa2",
+      mote: "#9fdcff",
+      music: { root: 45, scale: [0, 3, 5, 7, 10], bpm: 104, prog: [0, -4, -7, -2] }
+    },
+    foundry: {
+      sky: ["#12060a", "#2a0d10", "#5a2110"],
+      haze: "#ff7a2f",
+      far: "#27100f",
+      mid: "#1b0a0b",
+      near: "#110607",
+      solid: "#1f0f0e",
+      edge: "#ff9340",
+      detail: "#4b241a",
+      anchor: "#ffd36b",
+      accent: "#5ef0d0",
+      mote: "#ffab5c",
+      music: { root: 40, scale: [0, 1, 5, 7, 8], bpm: 116, prog: [0, 1, -4, -2] }
+    },
+    inversion: {
+      sky: ["#0d0620", "#24104a", "#471a6b"],
+      haze: "#c16bff",
+      far: "#1d0d3a",
+      mid: "#150929",
+      near: "#0d051b",
+      solid: "#190c33",
+      edge: "#d58cff",
+      detail: "#3c2169",
+      anchor: "#ff9df3",
+      accent: "#8affc1",
+      mote: "#dcb6ff",
+      music: { root: 42, scale: [0, 2, 3, 7, 9], bpm: 96, prog: [0, 3, -2, -5] }
+    },
+    void: {
+      sky: ["#010304", "#041015", "#0a2420"],
+      haze: "#4dffb0",
+      far: "#071714",
+      mid: "#05100e",
+      near: "#020807",
+      solid: "#081311",
+      edge: "#c9fff0",
+      detail: "#17342e",
+      anchor: "#e8fffa",
+      accent: "#ff4d5e",
+      mote: "#9fffd8",
+      music: { root: 38, scale: [0, 1, 3, 7, 8], bpm: 128, prog: [0, 0, -4, 1] }
+    }
+  };
+  var ANCHOR_COLORS = { zip: "#5dff7e", fragile: "#ffb43d", phase: "#b8a4ff" };
+  var DANGER = "#ff3b5c";
+
+  // src/sim/motion.js
+  var ZERO = { x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0 };
+  var MOTIONS = {
+    // Smooth back-and-forth between the origin and origin + (dx, dy).
+    line(m, t) {
+      const w = TAU / m.period, a = w * t + TAU * (m.phase || 0);
+      const s = (1 - Math.cos(a)) / 2, ds = Math.sin(a) * w / 2, dds = Math.cos(a) * w * w / 2;
+      return { x: m.dx * s, y: m.dy * s, vx: m.dx * ds, vy: m.dy * ds, ax: m.dx * dds, ay: m.dy * dds };
+    },
+    // Circle of radius r around the origin. dir = -1 reverses.
+    orbit(m, t) {
+      const w = TAU / m.period * (m.dir || 1), a = w * t + TAU * (m.phase || 0);
+      const c = Math.cos(a), s = Math.sin(a);
+      return {
+        x: c * m.r,
+        y: s * m.r,
+        vx: -s * m.r * w,
+        vy: c * m.r * w,
+        ax: -c * m.r * w * w,
+        ay: -s * m.r * w * w
+      };
+    }
+  };
+  function offsetAt(motion, t) {
+    return motion ? MOTIONS[motion.type](motion, t) : ZERO;
+  }
+  function blinkState(b, t) {
+    if (!b) return { on: true, until: Infinity };
+    const cycle = b.on + b.off;
+    const k = ((t + (b.phase || 0) * cycle) % cycle + cycle) % cycle;
+    return k < b.on ? { on: true, until: b.on - k } : { on: false, until: cycle - k };
+  }
+
+  // src/sim/hazards.js
+  var HAZARDS = {};
+  function registerHazard(type, def) {
+    HAZARDS[type] = def;
+  }
+  function distToSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const l2 = dx * dx + dy * dy || 1;
+    let k = ((px - x1) * dx + (py - y1) * dy) / l2;
+    k = k < 0 ? 0 : k > 1 ? 1 : k;
+    return Math.hypot(px - x1 - dx * k, py - y1 - dy * k);
+  }
+  registerHazard("spikes", {
+    hits(h, t, px, py, r) {
+      const o = offsetAt(h.move, t);
+      const ix = h.dir === "up" || h.dir === "down" ? 4 : 3;
+      const iy = h.dir === "left" || h.dir === "right" ? 4 : 3;
+      const x = h.x + o.x + ix, y = h.y + o.y + iy, w = h.w - ix * 2, hh = h.h - iy * 2;
+      const cx = Math.max(x, Math.min(px, x + w)), cy = Math.max(y, Math.min(py, y + hh));
+      return (px - cx) ** 2 + (py - cy) ** 2 < r * r;
+    }
+  });
+  function laserEnds(h, t) {
+    const o = offsetAt(h.move, t);
+    let { x1, y1, x2, y2 } = h;
+    if (h.spin) {
+      const a = TAU * t / h.spin.period + TAU * (h.spin.phase || 0);
+      const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, half = Math.hypot(x2 - x1, y2 - y1) / 2;
+      x1 = cx - Math.cos(a) * half;
+      y1 = cy - Math.sin(a) * half;
+      x2 = cx + Math.cos(a) * half;
+      y2 = cy + Math.sin(a) * half;
+    }
+    return [x1 + o.x, y1 + o.y, x2 + o.x, y2 + o.y];
+  }
+  registerHazard("laser", {
+    hits(h, t, px, py, r) {
+      if (!blinkState(h.blink, t).on) return false;
+      const [x1, y1, x2, y2] = laserEnds(h, t);
+      return distToSegment(px, py, x1, y1, x2, y2) < r - 2;
+    }
+  });
+  registerHazard("saw", {
+    hits(h, t, px, py, r) {
+      const o = offsetAt(h.move, t);
+      return Math.hypot(px - h.x - o.x, py - h.y - o.y) < h.r + r - 3;
+    }
+  });
+
+  // src/sim/sim.js
+  var NO_INPUT = Object.freeze({ move: 0, reel: 0, jump: false, grapple: false, aim: null });
+  function createSim(level) {
+    return {
+      level,
+      tick: 0,
+      p: {
+        x: level.start[0],
+        y: level.start[1],
+        vx: 0,
+        vy: 0,
+        grounded: false,
+        coyote: 0,
+        jumpBuf: 0,
+        jumping: false,
+        facing: 1,
+        gx: 0,
+        gy: 1
+      },
+      rope: null,
+      // { i, len, held, taut }
+      buffer: 0,
+      lastAnchor: -1,
+      sinceRelease: 99,
+      lastBoost: -1,
+      prevGrapple: false,
+      prevJump: false,
+      crumble: level.solids.map(() => 0),
+      // seconds since touched
+      fragile: level.anchors.map(() => 0),
+      // >0 worn, <0 broken and recovering
+      shards: 0,
+      core: false,
+      dead: false,
+      done: false,
+      cause: null,
+      events: []
+    };
+  }
+  function cloneSim(s) {
+    return {
+      ...s,
+      p: { ...s.p },
+      rope: s.rope && { ...s.rope },
+      crumble: s.crumble.slice(),
+      fragile: s.fragile.slice(),
+      events: []
+    };
+  }
+  var timeOf = (s) => s.tick * DT;
+  var shardTotal = (level) => level.shards ? level.shards.length : 0;
+  var exitOpen = (s) => s.shards === (1 << shardTotal(s.level)) - 1;
+  function solidActive(s, i, t = timeOf(s)) {
+    const o = s.level.solids[i];
+    if (o.crumble) {
+      const c = s.crumble[i];
+      return c < PHYS.crumbleDelay || c >= PHYS.crumbleDelay + PHYS.crumbleRespawn;
+    }
+    return !o.blink || blinkState(o.blink, t).on;
+  }
+  function anchorState(s, i, t = timeOf(s)) {
+    const a = s.level.anchors[i];
+    const o = offsetAt(a.move, t);
+    const usable = s.fragile[i] >= 0 && (!a.blink || blinkState(a.blink, t).on);
+    return { x: a.x + o.x, y: a.y + o.y, vx: o.vx, vy: o.vy, ax: o.ax, ay: o.ay, usable, type: a.type || "basic" };
+  }
+  function segmentHitsBox(x1, y1, x2, y2, b) {
+    let t0 = 0, t1 = 1;
+    const d = [x2 - x1, y2 - y1], o = [x1, y1], lo = [b.x + 1, b.y + 1], hi = [b.x + b.w - 1, b.y + b.h - 1];
+    for (let k = 0; k < 2; k++) {
+      if (Math.abs(d[k]) < 1e-9) {
+        if (o[k] < lo[k] || o[k] > hi[k]) return false;
+        continue;
+      }
+      let a = (lo[k] - o[k]) / d[k], c = (hi[k] - o[k]) / d[k];
+      if (a > c) {
+        const tmp = a;
+        a = c;
+        c = tmp;
+      }
+      if (a > t0) t0 = a;
+      if (c < t1) t1 = c;
+      if (t0 > t1) return false;
+    }
+    return true;
+  }
+  function canReach(s, i, t = timeOf(s)) {
+    const a = anchorState(s, i, t);
+    if (!a.usable) return false;
+    const dx = a.x - s.p.x, dy = a.y - s.p.y;
+    if (dx * dx + dy * dy > PHYS.range * PHYS.range) return false;
+    const solids = s.level.solids;
+    for (let k = 0; k < solids.length; k++) {
+      if (solidActive(s, k, t) && segmentHitsBox(s.p.x, s.p.y, a.x, a.y, solids[k])) return false;
+    }
+    return true;
+  }
+  function pickTarget(s, input, t = timeOf(s)) {
+    const p = s.p;
+    let best = -1, bestScore = Infinity;
+    const facing = input.move || (Math.abs(p.vx) > 60 ? Math.sign(p.vx) : p.facing);
+    const upX = -p.gx, upY = -p.gy;
+    for (let i = 0; i < s.level.anchors.length; i++) {
+      if (!canReach(s, i, t)) continue;
+      const a = anchorState(s, i, t);
+      const dx = a.x - p.x, dy = a.y - p.y, dist = Math.hypot(dx, dy);
+      let score;
+      if (input.aim) {
+        score = Math.hypot(a.x - input.aim.x, a.y - input.aim.y);
+      } else {
+        const ahead = dx * facing, above = dx * upX + dy * upY;
+        score = dist * 0.45;
+        if (ahead < -20) score += 260 - Math.max(ahead, -200) * 0.2;
+        else score -= Math.min(ahead, 220) * 0.25;
+        if (above < 10) score += 190;
+        if (i === s.lastAnchor && s.sinceRelease < 0.6) score += 500;
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        best = i;
+      }
+    }
+    return best;
+  }
+  function attach(s, i) {
+    const a = anchorState(s, i);
+    const len = Math.max(PHYS.minRope, Math.hypot(a.x - s.p.x, a.y - s.p.y));
+    s.rope = { i, len, held: 0, swept: 0, taut: false };
+    s.buffer = 0;
+    s.p.jumping = false;
+    s.events.push({ type: "attach", i, x: a.x, y: a.y, anchor: a.type });
+  }
+  function release(s, voluntary) {
+    const r = s.rope, p = s.p;
+    if (!r) return;
+    const speed = Math.hypot(p.vx, p.vy);
+    let boosted = false;
+    if (voluntary && r.i !== s.lastBoost && r.held >= PHYS.releaseMinHold && r.swept >= PHYS.releaseSweep && speed > PHYS.releaseMinSpeed && speed < PHYS.releaseCap && s.level.anchors[r.i].type !== "zip") {
+      const k = Math.min(PHYS.releaseBoost, PHYS.releaseCap / speed);
+      p.vx *= k;
+      p.vy *= k;
+      if (-(p.vx * p.gx + p.vy * p.gy) > 0) {
+        p.vx -= p.gx * PHYS.releaseLift;
+        p.vy -= p.gy * PHYS.releaseLift;
+      }
+      boosted = true;
+      s.lastBoost = r.i;
+    }
+    s.lastAnchor = r.i;
+    s.sinceRelease = 0;
+    s.rope = null;
+    s.events.push({ type: "release", boosted, speed });
+  }
+  function gravityAt(level, x, y) {
+    for (const z of level.zones || []) {
+      if (x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) return z.g;
+    }
+    return null;
+  }
+  function moveFree(s, input, G) {
+    const p = s.p;
+    const upX = -p.gx, upY = -p.gy;
+    if (p.grounded) {
+      const target = input.move * PHYS.runSpeed;
+      const rate = input.move && Math.abs(p.vx) <= PHYS.runSpeed + 1 ? PHYS.groundAccel : PHYS.groundFriction;
+      p.vx += clamp(target - p.vx, -rate * DT, rate * DT);
+    } else if (input.move && p.vx * input.move < PHYS.airSpeed) {
+      p.vx += input.move * Math.min(PHYS.airAccel * DT, PHYS.airSpeed - p.vx * input.move);
+    }
+    p.vx += G.x * DT;
+    p.vy += G.y * DT;
+    p.vx *= 1 - PHYS.airDrag * DT;
+    p.vy *= 1 - PHYS.airDrag * DT;
+    if (p.jumpBuf > 0 && p.coyote > 0) {
+      const along = p.vx * upX + p.vy * upY;
+      p.vx += upX * (PHYS.jumpSpeed - along);
+      p.vy += upY * (PHYS.jumpSpeed - along);
+      p.jumpBuf = 0;
+      p.coyote = 0;
+      p.jumping = true;
+      p.grounded = false;
+      s.events.push({ type: "jump", x: p.x, y: p.y });
+    }
+    if (p.jumping) {
+      const along = p.vx * upX + p.vy * upY;
+      if (along <= 0) p.jumping = false;
+      else if (!input.jump) {
+        p.vx -= upX * along * (1 - PHYS.jumpCut);
+        p.vy -= upY * along * (1 - PHYS.jumpCut);
+        p.jumping = false;
+      }
+    }
+    p.x += p.vx * DT;
+    p.y += p.vy * DT;
+  }
+  function moveRoped(s, input, G, t) {
+    const p = s.p, r = s.rope;
+    const a0 = anchorState(s, r.i, t), a1 = anchorState(s, r.i, t + DT);
+    let rx = p.x - a0.x, ry = p.y - a0.y;
+    let ux = p.vx - a0.vx, uy = p.vy - a0.vy;
+    let dist = Math.hypot(rx, ry) || 1e-6;
+    r.held += DT;
+    if (a0.type === "zip") {
+      const nx2 = -rx / dist, ny2 = -ry / dist;
+      ux += nx2 * PHYS.zipAccel * DT;
+      uy += ny2 * PHYS.zipAccel * DT;
+      const along = ux * nx2 + uy * ny2;
+      const sx = ux - nx2 * along, sy = uy - ny2 * along;
+      const damp = 1 - 5 * DT;
+      const al = Math.min(along, PHYS.zipMax);
+      ux = nx2 * al + sx * damp;
+      uy = ny2 * al + sy * damp;
+      rx += ux * DT;
+      ry += uy * DT;
+      p.x = a1.x + rx;
+      p.y = a1.y + ry;
+      p.vx = ux + a1.vx;
+      p.vy = uy + a1.vy;
+      r.len = dist;
+      r.taut = true;
+      if (dist < PHYS.zipRelease || r.held > 0.08 && ux * rx + uy * ry > 0) {
+        release(s, false);
+        s.events.push({ type: "fling", x: p.x, y: p.y });
+      }
+      return;
+    }
+    ux += (G.x - a0.ax) * DT;
+    uy += (G.y - a0.ay) * DT;
+    let nx = rx / dist, ny = ry / dist;
+    if (input.reel) {
+      const next = clamp(r.len + input.reel * PHYS.reelSpeed * DT, PHYS.minRope, PHYS.range);
+      if (r.taut && next < r.len && Math.hypot(ux, uy) < PHYS.softSpeed) {
+        const gain = Math.pow(r.len / next, PHYS.reelGain) - 1;
+        const ur2 = ux * nx + uy * ny;
+        ux += (ux - nx * ur2) * gain;
+        uy += (uy - ny * ur2) * gain;
+      }
+      if (r.taut) {
+        rx = nx * next;
+        ry = ny * next;
+        dist = next;
+      }
+      r.len = next;
+    }
+    if (input.move) {
+      const gl = Math.hypot(G.x, G.y);
+      const hang = gl > 1 ? (nx * G.x + ny * G.y) / gl : 1;
+      if (hang > 0.15) {
+        let tx2 = -ny, ty2 = nx;
+        if (tx2 * input.move < 0) {
+          tx2 = -tx2;
+          ty2 = -ty2;
+        }
+        if (ux * tx2 + uy * ty2 < PHYS.pumpMax) {
+          ux += tx2 * PHYS.pumpAccel * DT;
+          uy += ty2 * PHYS.pumpAccel * DT;
+        }
+      } else if (ux * input.move < PHYS.airSpeed) {
+        ux += input.move * PHYS.airAccel * 0.5 * DT;
+      }
+    }
+    ux *= 1 - PHYS.ropeDrag * DT;
+    uy *= 1 - PHYS.ropeDrag * DT;
+    const ur = ux * nx + uy * ny;
+    const tx = ux - nx * ur, ty = uy - ny * ur;
+    const tan2 = tx * tx + ty * ty;
+    if (dist >= r.len - 0.01 && ur + tan2 / r.len * DT >= 0) {
+      let vx = tx, vy = ty;
+      const tan = Math.sqrt(tan2);
+      if (ur > 40 && tan > 1) {
+        const speed = tan + (Math.hypot(ux, uy) - tan) * PHYS.snapKeep;
+        vx *= speed / tan;
+        vy *= speed / tan;
+        if (!r.taut && ur > 220) s.events.push({ type: "snap", x: p.x, y: p.y, force: ur });
+      }
+      const ang = (nx * vy - ny * vx) / r.len * DT;
+      const c = Math.cos(ang), sn = Math.sin(ang);
+      const mx = nx * c - ny * sn, my = nx * sn + ny * c;
+      r.swept += Math.abs(ang);
+      rx = mx * r.len;
+      ry = my * r.len;
+      ux = vx * c - vy * sn;
+      uy = vx * sn + vy * c;
+      r.taut = true;
+    } else {
+      rx += ux * DT;
+      ry += uy * DT;
+      r.taut = false;
+      const d = Math.hypot(rx, ry);
+      if (d > r.len) {
+        rx *= r.len / d;
+        ry *= r.len / d;
+      }
+    }
+    p.x = a1.x + rx;
+    p.y = a1.y + ry;
+    p.vx = ux + a1.vx;
+    p.vy = uy + a1.vy;
+  }
+  function collideSolids(s, t) {
+    const p = s.p, R = PHYS.radius, solids = s.level.solids;
+    let grounded = false;
+    for (let i = 0; i < solids.length; i++) {
+      const b = solids[i];
+      if (p.x + R <= b.x || p.x - R >= b.x + b.w || p.y + R <= b.y || p.y - R >= b.y + b.h) continue;
+      if (!solidActive(s, i, t)) continue;
+      const cx = clamp(p.x, b.x, b.x + b.w), cy = clamp(p.y, b.y, b.y + b.h);
+      let nx = p.x - cx, ny = p.y - cy, d = Math.hypot(nx, ny), push;
+      if (d >= R) continue;
+      if (d > 1e-6) {
+        nx /= d;
+        ny /= d;
+        push = R - d;
+      } else {
+        const faces = [[p.x - b.x, -1, 0], [b.x + b.w - p.x, 1, 0], [p.y - b.y, 0, -1], [b.y + b.h - p.y, 0, 1]];
+        faces.sort((m, n) => m[0] - n[0]);
+        [d, nx, ny] = faces[0];
+        push = R + d;
+      }
+      p.x += nx * push;
+      p.y += ny * push;
+      const vn = p.vx * nx + p.vy * ny;
+      if (vn < 0) {
+        if (vn < -420) s.events.push({ type: "bump", x: cx, y: cy, force: -vn, nx, ny });
+        p.vx -= nx * vn;
+        p.vy -= ny * vn;
+      }
+      if (-(nx * p.gx + ny * p.gy) > 0.7) {
+        grounded = true;
+        if (b.crumble && s.crumble[i] === 0) {
+          s.crumble[i] = DT;
+          s.events.push({ type: "crack", i });
+        }
+      }
+    }
+    return grounded;
+  }
+  function die(s, cause) {
+    s.dead = true;
+    s.cause = cause;
+    s.rope = null;
+    s.events.push({ type: "death", x: s.p.x, y: s.p.y, vx: s.p.vx, vy: s.p.vy, cause });
+  }
+  function step(s, input) {
+    s.events.length = 0;
+    if (s.dead || s.done) return s;
+    const p = s.p, level = s.level, t = timeOf(s);
+    const z = gravityAt(level, p.x, p.y);
+    const gx = z ? z[0] : 0, gy = z ? z[1] : 1;
+    const mag = Math.hypot(gx, gy) || 1;
+    const dirX = gx / mag, dirY = gy / mag;
+    if (dirY * p.gy < 0) s.events.push({ type: "flip", x: p.x, y: p.y, dir: Math.sign(dirY) });
+    p.gx = dirX;
+    p.gy = dirY;
+    const G = { x: gx * PHYS.gravity, y: gy * PHYS.gravity };
+    if (input.move) p.facing = input.move;
+    const jumpPressed = input.jump && !s.prevJump;
+    const grapplePressed = input.grapple && !s.prevGrapple;
+    s.prevJump = input.jump;
+    s.prevGrapple = input.grapple;
+    p.jumpBuf = jumpPressed ? PHYS.jumpBuffer : Math.max(0, p.jumpBuf - DT);
+    p.coyote = p.grounded ? PHYS.coyote : Math.max(0, p.coyote - DT);
+    s.sinceRelease += DT;
+    if (grapplePressed) s.buffer = PHYS.attachBuffer;
+    if (!input.grapple) {
+      s.buffer = 0;
+      if (s.rope) release(s, true);
+    }
+    if (!s.rope && s.buffer > 0) {
+      const i = pickTarget(s, input, t);
+      if (i >= 0) attach(s, i);
+      else {
+        s.buffer -= DT;
+        if (s.buffer <= 0) {
+          s.buffer = 0;
+          s.events.push({ type: "miss" });
+        }
+      }
+    }
+    if (s.rope && !anchorState(s, s.rope.i, t).usable) release(s, false);
+    if (s.rope) moveRoped(s, input, G, t);
+    else moveFree(s, input, G);
+    let speed = Math.hypot(p.vx, p.vy);
+    if (speed > PHYS.softSpeed) {
+      const k = 1 - (speed - PHYS.softSpeed) * PHYS.softDrag * DT / speed;
+      p.vx *= k;
+      p.vy *= k;
+      speed *= k;
+    }
+    if (speed > PHYS.maxSpeed) {
+      p.vx *= PHYS.maxSpeed / speed;
+      p.vy *= PHYS.maxSpeed / speed;
+    }
+    s.tick++;
+    const t1 = s.tick * DT;
+    const was = p.grounded;
+    const vyBefore = p.vx * p.gx + p.vy * p.gy;
+    p.grounded = collideSolids(s, t1);
+    if (p.grounded) s.lastBoost = -1;
+    if (p.grounded && !was && vyBefore > 260) s.events.push({ type: "land", x: p.x, y: p.y, force: vyBefore });
+    for (let i = 0; i < s.fragile.length; i++) {
+      if (level.anchors[i].type !== "fragile") continue;
+      if (s.fragile[i] < 0) {
+        s.fragile[i] = Math.min(0, s.fragile[i] + DT);
+        continue;
+      }
+      if (s.rope && s.rope.i === i) s.fragile[i] += DT;
+      else if (s.fragile[i] > 0) s.fragile[i] += DT;
+      if (s.fragile[i] >= PHYS.fragileLife) {
+        if (s.rope && s.rope.i === i) release(s, false);
+        s.fragile[i] = -PHYS.fragileRespawn;
+        s.events.push({ type: "shatter", i });
+      }
+    }
+    for (let i = 0; i < s.crumble.length; i++) {
+      if (s.crumble[i] > 0) {
+        s.crumble[i] += DT;
+        if (s.crumble[i] >= PHYS.crumbleDelay + PHYS.crumbleRespawn) s.crumble[i] = 0;
+      }
+    }
+    for (const h of level.hazards || []) {
+      if (HAZARDS[h.type].hits(h, t1, p.x, p.y, PHYS.hurtRadius)) {
+        die(s, h.type);
+        return s;
+      }
+    }
+    const b = level.bounds;
+    if (p.x < b.x || p.x > b.x + b.w || p.y < b.y || p.y > b.y + b.h) {
+      die(s, "void");
+      return s;
+    }
+    const shards = level.shards || [];
+    for (let i = 0; i < shards.length; i++) {
+      if (!(s.shards & 1 << i) && Math.hypot(p.x - shards[i][0], p.y - shards[i][1]) < 30) {
+        s.shards |= 1 << i;
+        s.events.push({ type: "shard", x: shards[i][0], y: shards[i][1], open: exitOpen(s) });
+      }
+    }
+    if (!s.core && level.core && Math.hypot(p.x - level.core[0], p.y - level.core[1]) < 28) {
+      s.core = true;
+      s.events.push({ type: "core", x: level.core[0], y: level.core[1] });
+    }
+    if (exitOpen(s) && Math.hypot(p.x - level.exit[0], p.y - level.exit[1]) < 42) {
+      s.done = true;
+      s.rope = null;
+      s.events.push({ type: "finish", x: level.exit[0], y: level.exit[1] });
+    }
+    return s;
+  }
+  function predictRelease(s, seconds = 0.9) {
+    const c = cloneSim(s);
+    const pts = [];
+    const input = { move: 0, reel: 0, jump: false, grapple: false, aim: null };
+    for (let i = 0; i < seconds * HZ && !c.dead && !c.done; i++) {
+      step(c, input);
+      if (i % 6 === 5) pts.push([c.p.x, c.p.y]);
+    }
+    return { pts, dead: c.dead };
+  }
+
+  // src/render/entities.js
+  var HAZARD_PAINTERS = {
+    spikes(ctx, h, t) {
+      const o = offsetAt(h.move, t);
+      const x = h.x + o.x, y = h.y + o.y, horiz = h.dir === "up" || h.dir === "down";
+      const len = horiz ? h.w : h.h, depth = horiz ? h.h : h.w, n = Math.max(1, Math.round(len / 20)), step2 = len / n;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = i * step2, m = a + step2 / 2, b = a + step2;
+        if (h.dir === "up") {
+          ctx.moveTo(x + a, y + depth);
+          ctx.lineTo(x + m, y);
+          ctx.lineTo(x + b, y + depth);
+        } else if (h.dir === "down") {
+          ctx.moveTo(x + a, y);
+          ctx.lineTo(x + m, y + depth);
+          ctx.lineTo(x + b, y);
+        } else if (h.dir === "left") {
+          ctx.moveTo(x + depth, y + a);
+          ctx.lineTo(x, y + m);
+          ctx.lineTo(x + depth, y + b);
+        } else {
+          ctx.moveTo(x, y + a);
+          ctx.lineTo(x + depth, y + m);
+          ctx.lineTo(x, y + b);
+        }
+      }
+      ctx.fillStyle = hexA(DANGER, 0.85);
+      ctx.fill();
+      ctx.strokeStyle = "#ffd0d8";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (horiz) for (let a = 40; a < len; a += 90) glow(ctx, x + a, y + depth / 2, 52, DANGER, 0.22);
+      else for (let a = 40; a < len; a += 90) glow(ctx, x + depth / 2, y + a, 52, DANGER, 0.22);
+    },
+    laser(ctx, h, t) {
+      const [x1, y1, x2, y2] = laserEnds(h, t);
+      const state = blinkState(h.blink, t);
+      ctx.save();
+      ctx.lineCap = "round";
+      if (state.on) {
+        ctx.globalCompositeOperation = "lighter";
+        const flick = 0.85 + Math.sin(t * 60) * 0.15;
+        for (const [w, a] of [[16, 0.14], [8, 0.35], [3.5, 1]]) {
+          ctx.strokeStyle = hexA(DANGER, a * flick);
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      } else {
+        const warn = state.until < 0.45;
+        ctx.setLineDash([4, 9]);
+        ctx.strokeStyle = hexA(DANGER, warn ? Math.floor(t * 14) % 2 ? 0.9 : 0.25 : 0.25);
+        ctx.lineWidth = warn ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      for (const [x, y] of [[x1, y1], [x2, y2]]) {
+        ctx.fillStyle = "#2b1119";
+        ctx.strokeStyle = DANGER;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        if (state.on) glow(ctx, x, y, 28, DANGER, 0.8);
+      }
+    },
+    saw(ctx, h, t) {
+      const o = offsetAt(h.move, t), x = h.x + o.x, y = h.y + o.y;
+      if (h.move) {
+        ctx.save();
+        ctx.strokeStyle = hexA(DANGER, 0.22);
+        ctx.setLineDash([3, 8]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (h.move.type === "orbit") ctx.arc(h.x, h.y, h.move.r, 0, TAU);
+        else {
+          ctx.moveTo(h.x, h.y);
+          ctx.lineTo(h.x + h.move.dx, h.y + h.move.dy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      glow(ctx, x, y, h.r * 2.1, DANGER, 0.45);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * 7);
+      const n = Math.round(h.r / 3.5);
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = i / n * TAU, b = (i + 0.72) / n * TAU;
+        ctx.lineTo(Math.cos(a) * h.r * 0.8, Math.sin(a) * h.r * 0.8);
+        ctx.lineTo(Math.cos(b) * h.r, Math.sin(b) * h.r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#3a0f1b";
+      ctx.fill();
+      ctx.strokeStyle = DANGER;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r * 0.42, 0, TAU);
+      ctx.moveTo(-h.r * 0.42, 0);
+      ctx.lineTo(h.r * 0.42, 0);
+      ctx.moveTo(0, -h.r * 0.42);
+      ctx.lineTo(0, h.r * 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+  function drawZones(ctx, level, t, calm) {
+    for (const z of level.zones) {
+      const up = z.g[1] < 0;
+      const color = up ? "#b96bff" : "#6bb8ff";
+      ctx.fillStyle = hexA(color, 0.07);
+      ctx.fillRect(z.x, z.y, z.w, z.h);
+      ctx.fillStyle = hexA(color, 0.6);
+      ctx.fillRect(z.x, z.y, 2, z.h);
+      ctx.fillRect(z.x + z.w - 2, z.y, 2, z.h);
+      ctx.strokeStyle = hexA(color, 0.28);
+      ctx.lineWidth = 2;
+      const speed = z.g[1] * 70, gap = 150;
+      for (let x = z.x + 60; x < z.x + z.w - 20; x += 140) {
+        for (let k = Math.floor(Math.max(z.y, -250) / gap); k * gap < Math.min(z.y + z.h, 900); k++) {
+          const shift = calm ? 0 : ((t * speed + (x % 280 ? 70 : 0)) % gap + gap) % gap;
+          const y = k * gap + shift, s = Math.sign(z.g[1]) * 8;
+          ctx.beginPath();
+          ctx.moveTo(x - 9, y - s / 2);
+          ctx.lineTo(x, y + s / 2);
+          ctx.lineTo(x + 9, y - s / 2);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+  function drawSolids(ctx, sim, th, t) {
+    const level = sim.level;
+    level.solids.forEach((b, i) => {
+      const active = solidActive(sim, i, t);
+      if (b.crumble) {
+        const c = sim.crumble[i];
+        if (!active) {
+          ctx.save();
+          ctx.setLineDash([5, 7]);
+          ctx.strokeStyle = hexA("#ffb43d", 0.3);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.restore();
+          return;
+        }
+        const shake = c > 0 ? (Math.random() - 0.5) * 4 : 0;
+        ctx.fillStyle = "#3b2413";
+        ctx.fillRect(b.x + shake, b.y, b.w, b.h);
+        ctx.strokeStyle = "#ffb43d";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(b.x + shake, b.y, b.w, b.h);
+        ctx.beginPath();
+        for (let x = b.x + 16; x < b.x + b.w - 8; x += 28) {
+          ctx.moveTo(x + shake, b.y);
+          ctx.lineTo(x + 9 + shake, b.y + b.h * 0.6);
+          ctx.lineTo(x + 2 + shake, b.y + b.h);
+        }
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        return;
+      }
+      if (b.blink) {
+        const st = blinkState(b.blink, t);
+        const warn = st.until < 0.5 && Math.floor(t * 14) % 2;
+        if (!st.on) {
+          ctx.save();
+          ctx.setLineDash([5, 7]);
+          ctx.strokeStyle = hexA(th.edge, st.until < 0.5 ? 0.8 : 0.25);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.restore();
+          return;
+        }
+        ctx.fillStyle = hexA(th.edge, warn ? 0.1 : 0.3);
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = th.edge;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        return;
+      }
+      ctx.fillStyle = th.solid;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(b.x, b.y, b.w, b.h);
+      ctx.clip();
+      ctx.strokeStyle = hexA(th.detail, 0.55);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const top = Math.max(b.y, -300), bottom = Math.min(b.y + b.h, 1100);
+      for (let y = top + 34; y < bottom; y += 34) {
+        ctx.moveTo(b.x, y);
+        ctx.lineTo(b.x + b.w, y);
+      }
+      for (let y = top, row = 0; y < bottom; y += 34, row++) for (let x = b.x + (row % 2 ? 22 : 52); x < b.x + b.w; x += 66) {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + 34);
+      }
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = hexA(th.edge, 0.5);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(b.x + 0.75, b.y + 0.75, b.w - 1.5, b.h - 1.5);
+      ctx.fillStyle = th.edge;
+      ctx.fillRect(b.x, b.y, b.w, 3);
+      ctx.fillRect(b.x, b.y + b.h - 2, b.w, 2);
+      for (let x = b.x + 30; x < b.x + b.w; x += 80) glow(ctx, x, b.y + 1, 36, th.edge, 0.18);
+    });
+  }
+  function drawAnchors(ctx, sim, th, t, target, wall) {
+    sim.level.anchors.forEach((def, i) => {
+      const a = anchorState(sim, i, t);
+      const color = ANCHOR_COLORS[a.type] || th.anchor;
+      if (def.move) {
+        ctx.save();
+        ctx.strokeStyle = hexA(color, 0.25);
+        ctx.setLineDash([2, 9]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (def.move.type === "orbit") ctx.arc(def.x, def.y, def.move.r, 0, TAU);
+        else {
+          ctx.moveTo(def.x, def.y);
+          ctx.lineTo(def.x + def.move.dx, def.y + def.move.dy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (!a.usable) {
+        ctx.save();
+        ctx.strokeStyle = hexA(color, 0.35);
+        ctx.setLineDash([3, 5]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, 10, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      const attached = sim.rope && sim.rope.i === i;
+      const beat = 1 + Math.sin(wall * 3 + i) * 0.08;
+      glow(ctx, a.x, a.y, (attached ? 66 : 42) * beat, color, attached ? 1 : 0.75);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.fillStyle = "#08121c";
+      ctx.beginPath();
+      if (a.type === "fragile") {
+        for (let k = 0; k < 4; k++) ctx.lineTo(a.x + Math.cos(k * TAU / 4) * 13, a.y + Math.sin(k * TAU / 4) * 13);
+        ctx.closePath();
+      } else if (a.type === "moving") {
+        ctx.rect(a.x - 9, a.y - 9, 18, 18);
+      } else ctx.arc(a.x, a.y, 10.5, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, 3.5, 0, TAU);
+      ctx.fill();
+      if (a.type === "zip") {
+        for (let k = 0; k < 3; k++) {
+          const r = 30 - (wall * 26 + k * 7) % 21;
+          ctx.strokeStyle = hexA(color, (30 - r) / 24);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, r, 0, TAU);
+          ctx.stroke();
+        }
+      }
+      if (a.type === "fragile" && sim.fragile[i] > 0) {
+        const left = 1 - sim.fragile[i] / PHYS.fragileLife;
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, 18, -TAU / 4, -TAU / 4 + TAU * left);
+        ctx.stroke();
+      }
+      if (a.type === "phase") {
+        const st = blinkState(def.blink, t);
+        const left = Math.min(1, st.until / def.blink.on);
+        ctx.strokeStyle = hexA(color, st.until < 0.5 && Math.floor(t * 14) % 2 ? 0.2 : 0.9);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, 18, -TAU / 4, -TAU / 4 + TAU * left);
+        ctx.stroke();
+      }
+      if (i === target && !attached) {
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.rotate(wall * 2);
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 4; k++) {
+          ctx.rotate(TAU / 4);
+          ctx.beginPath();
+          ctx.arc(0, 0, 23, -0.35, 0.35);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    });
+  }
+  function drawPickups(ctx, sim, th, wall, coreBanked) {
+    const level = sim.level;
+    (level.shards || []).forEach(([x, y], i) => {
+      if (sim.shards & 1 << i) return;
+      const b = Math.sin(wall * 3 + i * 2) * 4;
+      glow(ctx, x, y + b, 46, "#ffe96b", 0.9);
+      ctx.fillStyle = "#fff6b8";
+      ctx.beginPath();
+      ctx.arc(x, y + b, 8, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = "#ffe96b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y + b, 15, wall * 3, wall * 3 + 4.2);
+      ctx.stroke();
+    });
+    if (level.core && !sim.core) {
+      const [x, y] = level.core;
+      ctx.save();
+      ctx.translate(x, y + Math.sin(wall * 2.2) * 5);
+      ctx.scale(Math.cos(wall * 1.8) * 0.35 + 0.75, 1);
+      glow(ctx, 0, 0, 50, th.accent, coreBanked ? 0.35 : 0.85);
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(11, 0);
+      ctx.lineTo(0, 15);
+      ctx.lineTo(-11, 0);
+      ctx.closePath();
+      ctx.fillStyle = hexA(th.accent, coreBanked ? 0.15 : 0.75);
+      ctx.fill();
+      ctx.strokeStyle = coreBanked ? th.accent : "#fff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  function drawExit(ctx, sim, th, wall, open) {
+    const [x, y] = sim.level.exit;
+    const color = open ? th.accent : "#6d7484";
+    glow(ctx, x, y, open ? 110 : 55, color, open ? 0.75 : 0.35);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = color;
+    ctx.lineCap = "round";
+    for (let k = 0; k < 3; k++) {
+      ctx.save();
+      ctx.rotate((open ? wall : wall * 0.15) * (k % 2 ? -1.4 : 1) + k);
+      ctx.lineWidth = 4 - k;
+      const r = 38 - k * 9;
+      for (let s = 0; s < 3; s++) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r, s * TAU / 3, s * TAU / 3 + 1.35);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (!open) {
+      const total = sim.level.shards.length;
+      for (let i = 0; i < total; i++) {
+        ctx.fillStyle = sim.shards & 1 << i ? "#ffe96b" : "#3a3f4a";
+        ctx.beginPath();
+        ctx.arc((i - (total - 1) / 2) * 12, 0, 4, 0, TAU);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5 + Math.sin(wall * 5) * 2, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // src/render/renderer.js
+  var RUNNER = "#ffffff";
+  var Renderer = class {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext("2d", { alpha: false });
+      this.cam = { x: 0, y: 300, zoom: 1 };
+      this.particles = [];
+      this.rings = [];
+      this.trail = [];
+      this.shake = 0;
+      this.flash = 0;
+      this.flashColor = "#fff";
+      this.ropeShot = 0;
+      this.squash = 0;
+      this.backgrounds = {};
+      this.options = { shake: true, calm: false };
+      this.resize();
+    }
+    resize() {
+      const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+      const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1.5 : 2);
+      const r = this.canvas.getBoundingClientRect();
+      this.W = Math.max(1, r.width);
+      this.H = Math.max(1, r.height);
+      this.dpr = dpr;
+      this.canvas.width = Math.round(this.W * dpr);
+      this.canvas.height = Math.round(this.H * dpr);
+      this.cam.zoom = Math.min(this.W / 960, this.H / 620);
+      if (this.H > this.W) this.cam.zoom = this.W / 760;
+      this.thumbRoom = touch && this.H < 520 ? 55 : 0;
+    }
+    setLevel(level) {
+      var _a, _b;
+      this.th = THEMES[level.theme];
+      this.bg = (_a = this.backgrounds)[_b = level.theme] || (_a[_b] = new Background(this.th, level.theme));
+    }
+    snapCamera(sim) {
+      this.cam.x = sim.p.x + 150;
+      this.cam.y = sim.p.y - 60;
+      this.trail.length = 0;
+      this.shake = 0;
+    }
+    screenToWorld(sx, sy) {
+      const r = this.canvas.getBoundingClientRect();
+      return { x: (sx - r.left - this.W / 2) / this.cam.zoom + this.cam.x, y: (sy - r.top - this.H / 2) / this.cam.zoom + this.cam.y };
+    }
+    burst(x, y, color, n, speed, life = 0.6, opts = {}) {
+      if (this.options.calm) n = Math.ceil(n / 3);
+      for (let i = 0; i < n && this.particles.length < 600; i++) {
+        const a = Math.random() * TAU, v = speed * (0.25 + Math.random() * 0.75);
+        this.particles.push({ x, y, vx: Math.cos(a) * v + (opts.vx || 0), vy: Math.sin(a) * v + (opts.vy || 0), life: life * (0.5 + Math.random() * 0.7), max: life, color, size: opts.size || 3, g: opts.g ?? 500 });
+      }
+    }
+    ring(x, y, color, r0, r1, life) {
+      this.rings.push({ x, y, color, r0, r1, life, max: life });
+    }
+    kick(amount) {
+      if (this.options.shake && !this.options.calm) this.shake = Math.min(18, Math.max(this.shake, amount));
+    }
+    onEvent(e, sim) {
+      const th = this.th, p = sim.p;
+      switch (e.type) {
+        case "attach": {
+          const c = ANCHOR_COLORS[e.anchor] || th.anchor;
+          this.ropeShot = 0;
+          this.burst(e.x, e.y, c, 10, 190, 0.35, { g: 0 });
+          this.ring(e.x, e.y, c, 8, 34, 0.25);
+          break;
+        }
+        case "release":
+          if (e.boosted) {
+            this.burst(p.x, p.y, th.anchor, 14, 150, 0.4, { vx: -p.vx * 0.2, vy: -p.vy * 0.2, g: 100 });
+            this.ring(p.x, p.y, "#ffffff", 10, 42, 0.22);
+          }
+          break;
+        case "fling":
+          this.burst(p.x, p.y, ANCHOR_COLORS.zip, 22, 280, 0.4, { g: 0 });
+          this.kick(5);
+          break;
+        case "snap":
+          this.kick(Math.min(7, e.force / 90));
+          break;
+        case "bump":
+          this.burst(e.x, e.y, th.edge, 8, 150, 0.35);
+          this.kick(Math.min(7, e.force / 110));
+          this.squash = 1;
+          break;
+        case "land":
+          this.burst(p.x, p.y + 12 * p.gy, th.edge, 8, 120, 0.3);
+          this.squash = 1;
+          if (e.force > 700) this.kick(5);
+          break;
+        case "jump":
+          this.burst(p.x, p.y + 12 * p.gy, "#ffffff", 6, 90, 0.25);
+          break;
+        case "crack": {
+          const b = sim.level.solids[e.i];
+          this.burst(b.x + b.w / 2, b.y + b.h, "#ffb43d", 12, 100, 0.5);
+          break;
+        }
+        case "shatter": {
+          const a = anchorState(sim, e.i);
+          this.burst(a.x, a.y, ANCHOR_COLORS.fragile, 26, 260, 0.6);
+          this.kick(4);
+          break;
+        }
+        case "shard":
+          this.burst(e.x, e.y, "#ffe96b", 28, 280, 0.6, { g: 0 });
+          this.ring(e.x, e.y, "#ffe96b", 10, 70, 0.4);
+          if (e.open) {
+            const [x, y] = sim.level.exit;
+            this.ring(x, y, th.accent, 30, 160, 0.6);
+          }
+          break;
+        case "core":
+          this.burst(e.x, e.y, th.accent, 40, 330, 0.7, { g: 0 });
+          this.ring(e.x, e.y, th.accent, 10, 100, 0.5);
+          this.flash = 0.18;
+          this.flashColor = th.accent;
+          break;
+        case "flip":
+          this.ring(p.x, p.y, "#c98bff", 10, 80, 0.35);
+          break;
+        case "finish":
+          for (let i = 0; i < 3; i++) this.ring(e.x, e.y, th.accent, 20, 130 + i * 70, 0.5 + i * 0.15);
+          this.burst(e.x, e.y, th.accent, 80, 460, 1, { g: 0 });
+          this.burst(e.x, e.y, "#ffffff", 30, 300, 0.7, { g: 0 });
+          this.flash = 0.3;
+          this.flashColor = th.accent;
+          break;
+        case "death":
+          this.burst(e.x, e.y, RUNNER, 36, 380, 0.8, { vx: e.vx * 0.18, vy: e.vy * 0.18, size: 5 });
+          this.burst(e.x, e.y, DANGER, 30, 270, 0.7, { g: 200 });
+          this.ring(e.x, e.y, DANGER, 8, 120, 0.4);
+          this.kick(14);
+          this.flash = 0.28;
+          this.flashColor = DANGER;
+          break;
+      }
+    }
+    respawnFx(sim) {
+      this.particles.length = 0;
+      this.trail.length = 0;
+      this.spawnT = 0;
+      this.ring(sim.p.x, sim.p.y, this.th.anchor, 70, 12, 0.3);
+      this.snapCamera(sim);
+    }
+    update(dt, sim, alpha, prev) {
+      const p = sim.p;
+      const x = prev.x + (p.x - prev.x) * alpha, y = prev.y + (p.y - prev.y) * alpha;
+      this.pos = { x, y };
+      const lead = clamp(p.vx * 0.28, -170, 260);
+      const tx = x + 90 + lead, ty = y - 40 + this.thumbRoom + clamp(p.vy * 0.12, -90, 120);
+      const k = 1 - Math.exp(-dt * 6), ky = 1 - Math.exp(-dt * 4.5);
+      if (!sim.dead) {
+        this.cam.x += (tx - this.cam.x) * k;
+        this.cam.y += (clamp(ty, 40, 620) - this.cam.y) * ky;
+        const hx = this.W / this.cam.zoom * 0.34, hy = this.H / this.cam.zoom * 0.34;
+        this.cam.x = clamp(this.cam.x, x - hx, x + hx);
+        this.cam.y = clamp(this.cam.y, y - hy, y + hy);
+      }
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const q = this.particles[i];
+        q.life -= dt;
+        if (q.life <= 0) {
+          this.particles[i] = this.particles[this.particles.length - 1];
+          this.particles.pop();
+          continue;
+        }
+        q.vy += q.g * dt;
+        q.vx *= 1 - dt * 1.8;
+        q.vy *= 1 - dt * 1.8;
+        q.x += q.vx * dt;
+        q.y += q.vy * dt;
+      }
+      for (let i = this.rings.length - 1; i >= 0; i--) if ((this.rings[i].life -= dt) <= 0) this.rings.splice(i, 1);
+      this.shake *= Math.exp(-dt * 11);
+      this.flash = Math.max(0, this.flash - dt * 1.4);
+      this.squash = Math.max(0, this.squash - dt * 7);
+      this.ropeShot = Math.min(1, this.ropeShot + dt * 18);
+      this.spawnT = Math.min(1, (this.spawnT ?? 1) + dt * 4);
+      if (!sim.dead && !sim.done) {
+        this.trail.push({ x, y });
+        if (this.trail.length > 26) this.trail.shift();
+      } else if (this.trail.length) this.trail.shift();
+    }
+    draw(sim, view) {
+      const ctx = this.ctx, th = this.th, { W, H, dpr, cam } = this;
+      const wall = view.wall;
+      const t = Math.max(0, timeOf(sim) - (view.running ? (1 - view.alpha) * DT : 0));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.bg.draw(ctx, W, H, cam, wall, this.options.calm);
+      const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
+      const z = cam.zoom;
+      ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + sx), dpr * (H / 2 - cam.y * z + sy));
+      drawZones(ctx, sim.level, wall, this.options.calm);
+      this.drawSigns(sim.level, view.touch);
+      drawSolids(ctx, sim, th, t);
+      for (const h of sim.level.hazards) HAZARD_PAINTERS[h.type](ctx, h, t);
+      drawExit(ctx, sim, th, wall, exitOpen(sim));
+      drawPickups(ctx, sim, th, wall, view.coreBanked);
+      drawAnchors(ctx, sim, th, t, view.target, wall);
+      if (view.ghost) this.drawGhost(view.ghost, sim, t);
+      if (view.prediction && !sim.dead && !sim.done) this.drawPrediction(sim);
+      if (view.checkpoint) this.drawCheckpoint(view.checkpoint, wall);
+      if (!sim.rope && !sim.dead && !sim.done) {
+        ctx.save();
+        ctx.strokeStyle = hexA(th.anchor, view.target >= 0 ? 0.16 : 0.07);
+        ctx.setLineDash([2, 12]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(this.pos.x, this.pos.y, PHYS.range, 0, TAU);
+        ctx.stroke();
+        if (view.target >= 0) {
+          const a = anchorState(sim, view.target, t);
+          ctx.setLineDash([3, 9]);
+          ctx.strokeStyle = hexA("#ffffff", 0.28);
+          ctx.beginPath();
+          ctx.moveTo(this.pos.x, this.pos.y);
+          ctx.lineTo(a.x, a.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      this.drawTrail(sim);
+      if (!sim.dead) this.drawPlayer(sim, t);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (const q of this.particles) {
+        ctx.fillStyle = hexA(q.color, Math.min(1, q.life / q.max * 1.4));
+        const s = q.size * (0.4 + q.life / q.max * 0.8);
+        ctx.fillRect(q.x - s / 2, q.y - s / 2, s, s);
+      }
+      for (const r of this.rings) {
+        const k = 1 - r.life / r.max;
+        ctx.strokeStyle = hexA(r.color, 1 - k);
+        ctx.lineWidth = 3 * (1 - k) + 0.5;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * (1 - (1 - k) ** 3), 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const speed = Math.hypot(sim.p.vx, sim.p.vy);
+      if (speed > 620 && !this.options.calm && !sim.dead && view.running) this.drawSpeedLines(sim, (speed - 620) / 500, wall);
+      if (this.flash > 0) {
+        ctx.fillStyle = hexA(this.flashColor, this.flash * (this.options.calm ? 0.3 : 1));
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+    drawSigns(level, touch) {
+      const ctx = this.ctx;
+      ctx.font = '600 17px "Chakra Petch", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const s of level.signs) {
+        const text = touch ? s.touch || s.text : s.text;
+        const w = ctx.measureText(text).width + 24;
+        ctx.fillStyle = "rgba(4,8,18,0.62)";
+        ctx.fillRect(s.x - w / 2, s.y - 15, w, 30);
+        ctx.fillStyle = hexA(this.th.edge, 0.7);
+        ctx.fillRect(s.x - w / 2, s.y - 15, 2, 30);
+        ctx.fillStyle = "rgba(235,245,255,0.92)";
+        ctx.fillText(text, s.x, s.y + 1);
+      }
+    }
+    drawTrail(sim) {
+      const ctx = this.ctx, tr = this.trail;
+      if (tr.length < 2) return;
+      const speed = Math.hypot(sim.p.vx, sim.p.vy);
+      const left = [], right = [];
+      for (let i = 0; i < tr.length; i++) {
+        const a = tr[Math.max(0, i - 1)], b = tr[Math.min(tr.length - 1, i + 1)];
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, w = i / tr.length * 7.5;
+        left.push([tr[i].x - dy / d * w, tr[i].y + dx / d * w]);
+        right.push([tr[i].x + dy / d * w, tr[i].y - dx / d * w]);
+      }
+      const head = tr[tr.length - 1], tail = tr[0];
+      const color = speed > 750 ? this.th.accent : this.th.anchor;
+      const grad = ctx.createLinearGradient(tail.x, tail.y, head.x + 0.01, head.y + 0.01);
+      grad.addColorStop(0, hexA(color, 0));
+      grad.addColorStop(1, hexA(color, Math.min(0.7, speed / 850)));
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      for (const [x, y] of left) ctx.lineTo(x, y);
+      for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+      ctx.fill();
+      ctx.restore();
+    }
+    drawPlayer(sim, t) {
+      const ctx = this.ctx, p = sim.p, { x, y } = this.pos, th = this.th;
+      const rope = sim.rope;
+      if (rope) {
+        const a = anchorState(sim, rope.i, t);
+        const k = this.ropeShot;
+        const ex = x + (a.x - x) * k, ey = y + (a.y - y) * k;
+        const color = ANCHOR_COLORS[a.type] || th.anchor;
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        if (rope.taut || a.type === "zip") ctx.lineTo(ex, ey);
+        else {
+          const sag = Math.max(0, rope.len - Math.hypot(a.x - x, a.y - y)) * 0.8;
+          ctx.quadraticCurveTo((x + ex) / 2 + p.gx * sag, (y + ey) / 2 + p.gy * sag, ex, ey);
+        }
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = hexA(color, 0.3);
+        ctx.lineWidth = 8;
+        ctx.stroke();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        ctx.restore();
+      }
+      const s = this.spawnT ?? 1;
+      glow(ctx, x, y, 44, th.anchor, 0.85);
+      ctx.save();
+      ctx.translate(x, y);
+      const speed = Math.hypot(p.vx, p.vy);
+      if (!p.grounded) {
+        const a = Math.atan2(p.vy, p.vx), st = Math.min(0.32, speed / 2800);
+        ctx.rotate(a);
+        ctx.scale(1 + st, 1 - st * 0.55);
+        ctx.rotate(-a);
+      }
+      if (this.squash > 0) ctx.scale(1 + this.squash * 0.2, 1 - this.squash * 0.2);
+      ctx.scale(s, s);
+      ctx.fillStyle = RUNNER;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, TAU);
+      ctx.fill();
+      const up = p.gy >= 0 ? -1 : 1;
+      ctx.fillStyle = "#071019";
+      ctx.beginPath();
+      ctx.ellipse(p.facing * 3.5, up * 2.5, 6.5, 3.4, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = th.accent;
+      ctx.fillRect(p.facing * 5 - 1.5, up * 2.5 - 1.5, 3, 3);
+      ctx.restore();
+      const dx = speed > 20 ? -p.vx / speed : -p.facing, dy = speed > 20 ? -p.vy / speed : 0.4;
+      const L = 14 + Math.min(34, speed / 22);
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x + dx * 8, y + dy * 8);
+      ctx.quadraticCurveTo(x + dx * L * 0.7 - dy * Math.sin(t * 22) * 7, y + dy * L * 0.7 + dx * Math.sin(t * 22) * 7, x + dx * (L + 8), y + dy * (L + 8));
+      ctx.stroke();
+    }
+    drawGhost(ghost, sim) {
+      const g = ghost.sample(sim.tick);
+      if (!g) return;
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      if (g.anchor >= 0) {
+        const a = anchorState(sim, g.anchor);
+        ctx.strokeStyle = "#9fd8ff";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(g.x, g.y);
+        ctx.lineTo(a.x, a.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.strokeStyle = "#bfe6ff";
+      ctx.fillStyle = "rgba(150,210,255,0.3)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, 12, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawPrediction(sim) {
+      const { pts, dead } = predictRelease(sim);
+      const ctx = this.ctx;
+      pts.forEach(([x, y], i) => {
+        ctx.fillStyle = dead && i > pts.length - 4 ? DANGER : hexA("#ffffff", 0.75 * (1 - i / (pts.length + 4)));
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, TAU);
+        ctx.fill();
+      });
+    }
+    drawCheckpoint(c, wall) {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(wall);
+      ctx.strokeStyle = "#ffe96b";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawSpeedLines(sim, k, wall) {
+      const ctx = this.ctx, { W, H } = this;
+      const speed = Math.hypot(sim.p.vx, sim.p.vy), dx = sim.p.vx / speed, dy = sim.p.vy / speed;
+      ctx.strokeStyle = hexA("#ffffff", Math.min(0.22, k * 0.22));
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < 18; i++) {
+        const seed = i * 137.5, phase = (wall * 2.4 + i * 0.31) % 1;
+        const x = ((seed * 7.3 - dx * phase * 600) % W + W) % W, y = ((seed * 3.1 - dy * phase * 600) % H + H) % H;
+        if (Math.abs(x - W / 2) < W * 0.22 && Math.abs(y - H / 2) < H * 0.22) continue;
+        const len = 30 + i % 5 * 18;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + dx * len, y + dy * len);
+      }
+      ctx.stroke();
+    }
+  };
+
+  // src/audio/audio.js
+  var midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  var AudioEngine = class {
+    constructor() {
+      this.ctx = null;
+      this.volumes = { sfx: 0.8, music: 0.5 };
+      this.theme = null;
+      this.step = 0;
+    }
+    // Browsers only allow sound after a gesture.
+    unlock() {
+      if (this.ctx) {
+        if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {
+        });
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = this.ctx = new AC();
+      const comp = ctx.createDynamicsCompressor();
+      comp.connect(ctx.destination);
+      this.sfx = ctx.createGain();
+      this.sfx.connect(comp);
+      this.music = ctx.createGain();
+      this.music.connect(comp);
+      this.echo = ctx.createDelay(1);
+      this.echo.delayTime.value = 0.28;
+      const fb = ctx.createGain();
+      fb.gain.value = 0.32;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.35;
+      this.echo.connect(fb);
+      fb.connect(this.echo);
+      this.echo.connect(wet);
+      wet.connect(this.music);
+      const len = ctx.sampleRate;
+      this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      this.windFilter = ctx.createBiquadFilter();
+      this.windFilter.type = "bandpass";
+      this.windFilter.Q.value = 0.8;
+      this.windGain = ctx.createGain();
+      this.windGain.gain.value = 0;
+      src.connect(this.windFilter);
+      this.windFilter.connect(this.windGain);
+      this.windGain.connect(this.sfx);
+      src.start();
+      this.setVolumes(this.volumes);
+      this.nextTime = ctx.currentTime + 0.1;
+      this.timer = setInterval(() => this.schedule(), 40);
+    }
+    setVolumes(v) {
+      this.volumes = v;
+      if (!this.ctx) return;
+      this.sfx.gain.value = v.sfx * 0.7;
+      this.music.gain.value = v.music * 0.55;
+    }
+    wind(speed) {
+      if (!this.ctx) return;
+      const k = Math.max(0, Math.min(1, (speed - 250) / 850));
+      this.windGain.gain.setTargetAtTime(k * k * 0.34, this.ctx.currentTime, 0.08);
+      this.windFilter.frequency.setTargetAtTime(300 + k * 1500, this.ctx.currentTime, 0.1);
+    }
+    tone(freq, dur, { type = "sine", vol = 0.3, to, at, out, attack = 5e-3 } = {}) {
+      if (!this.ctx) return;
+      const t = at ?? this.ctx.currentTime;
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(1e-4, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + attack);
+      g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
+      o.connect(g);
+      g.connect(out || this.sfx);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+    }
+    hiss(dur, { vol = 0.3, from = 2e3, to = 200, type = "lowpass", at, out } = {}) {
+      if (!this.ctx) return;
+      const t = at ?? this.ctx.currentTime;
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.noise;
+      const f = this.ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.setValueAtTime(from, t);
+      f.frequency.exponentialRampToValueAtTime(to, t + dur);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
+      s.connect(f);
+      f.connect(g);
+      g.connect(out || this.sfx);
+      s.start(t, Math.random() * 0.5);
+      s.stop(t + dur + 0.02);
+    }
+    play(e) {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      switch (e.type) {
+        case "attach":
+          this.tone(e.anchor === "zip" ? 330 : 520, 0.12, { type: "square", vol: 0.12, to: e.anchor === "zip" ? 1500 : 1040 });
+          this.tone(1560, 0.07, { vol: 0.12 });
+          this.hiss(0.06, { vol: 0.18, from: 6e3, to: 3e3, type: "highpass" });
+          break;
+        case "miss":
+          this.tone(190, 0.09, { type: "triangle", vol: 0.12, to: 120 });
+          break;
+        case "release":
+          this.hiss(0.18, { vol: e.boosted ? 0.28 : 0.1, from: 700, to: 3800, type: "bandpass" });
+          if (e.boosted) this.tone(440, 0.14, { type: "triangle", vol: 0.12, to: 880 });
+          break;
+        case "fling":
+          this.tone(300, 0.25, { type: "sawtooth", vol: 0.14, to: 1800 });
+          break;
+        case "snap":
+          this.tone(140, 0.09, { type: "triangle", vol: Math.min(0.3, e.force / 2e3), to: 70 });
+          break;
+        case "jump":
+          this.tone(280, 0.11, { type: "triangle", vol: 0.2, to: 520 });
+          break;
+        case "land":
+          this.hiss(0.09, { vol: 0.22, from: 900, to: 150 });
+          break;
+        case "bump":
+          this.hiss(0.1, { vol: 0.2, from: 600, to: 100 });
+          break;
+        case "crack":
+          this.hiss(0.35, { vol: 0.2, from: 2600, to: 300, type: "bandpass" });
+          break;
+        case "shatter":
+          for (let i = 0; i < 5; i++) this.tone(900 + Math.random() * 1800, 0.12, { type: "square", vol: 0.07, at: now + i * 0.02 });
+          break;
+        case "shard":
+          [0, 7, 12].forEach((n, i) => this.tone(midi(76 + n), 0.22, { type: "triangle", vol: 0.18, at: now + i * 0.05 }));
+          break;
+        case "core":
+          [0, 4, 7, 11, 14].forEach((n, i) => this.tone(midi(74 + n), 0.35, { vol: 0.17, at: now + i * 0.045 }));
+          break;
+        case "flip":
+          this.tone(e.dir < 0 ? 200 : 700, 0.35, { vol: 0.18, to: e.dir < 0 ? 700 : 200 });
+          break;
+        case "death":
+          this.hiss(0.45, { vol: 0.5, from: 3500, to: 80 });
+          this.tone(240, 0.4, { type: "sawtooth", vol: 0.22, to: 38 });
+          break;
+        case "respawn":
+          this.tone(260, 0.16, { vol: 0.14, to: 780 });
+          break;
+        case "finish":
+          [0, 4, 7, 12, 16, 19].forEach((n, i) => this.tone(midi(64 + n), 0.55, { type: "triangle", vol: 0.2, at: now + i * 0.07 }));
+          this.hiss(0.9, { vol: 0.16, from: 8e3, to: 600, type: "bandpass" });
+          break;
+        case "ui":
+          this.tone(660, 0.06, { type: "triangle", vol: 0.12, to: 880 });
+          break;
+      }
+    }
+    setTheme(theme) {
+      this.theme = theme;
+    }
+    schedule() {
+      const ctx = this.ctx;
+      if (!ctx || !this.theme || ctx.state !== "running") return;
+      const m = this.theme.music, beat = 60 / m.bpm / 4;
+      if (this.nextTime < ctx.currentTime - 0.5) this.nextTime = ctx.currentTime;
+      while (this.nextTime < ctx.currentTime + 0.14) {
+        const t = this.nextTime, s = this.step % 16, bar = Math.floor(this.step / 16);
+        const chord = m.prog[Math.floor(bar / 2) % m.prog.length];
+        const root = m.root + chord;
+        if (this.volumes.music > 0) {
+          const out = this.music;
+          if (s % 4 === 0) this.tone(105, 0.18, { vol: 0.42, to: 42, at: t, out });
+          if (s % 4 === 2) this.hiss(0.045, { vol: 0.11, from: 9e3, to: 6e3, type: "highpass", at: t, out });
+          if (s === 4 || s === 12) this.hiss(0.14, { vol: 0.13, from: 2400, to: 900, type: "bandpass", at: t, out });
+          if ([0, 3, 6, 8, 11, 14].includes(s)) this.tone(midi(root), beat * 1.8, { type: "sawtooth", vol: 0.075, at: t, out });
+          if (s === 0 && bar % 2 === 0) for (const n of [0, m.scale[1], m.scale[3]]) this.tone(midi(root + 24 + n), beat * 30, { type: "triangle", vol: 0.045, at: t, out, attack: 0.5 });
+          const section = Math.floor(bar / 8) % 4;
+          if (section > 0 && (s % 2 === 0 || section === 3)) {
+            const idx = (s * (section + 1) + bar) % m.scale.length;
+            const n = midi(root + 24 + m.scale[idx] + (s > 7 && section > 1 ? 12 : 0));
+            this.tone(n, beat * 1.2, { type: "square", vol: 0.028, at: t, out });
+            this.tone(n, beat, { type: "triangle", vol: 0.03, at: t, out: this.echo });
+          }
+        }
+        this.nextTime += beat;
+        this.step++;
+      }
+    }
+  };
+
+  // src/game/input.js
+  var BINDS = {
+    left: ["KeyA", "ArrowLeft"],
+    right: ["KeyD", "ArrowRight"],
+    up: ["KeyW", "ArrowUp"],
+    down: ["KeyS", "ArrowDown"],
+    jump: ["Space"],
+    grapple: ["KeyJ", "KeyK", "ShiftLeft", "ShiftRight"]
+  };
+  var ACTIONS = { KeyR: "restart", Escape: "pause", KeyP: "pause", KeyC: "checkpoint", KeyX: "clearCheckpoint", KeyT: "slowmo", KeyG: "ghost" };
+  var Input = class {
+    constructor(canvas, onAction) {
+      this.keys = /* @__PURE__ */ new Set();
+      this.latched = /* @__PURE__ */ new Set();
+      this.mouse = null;
+      this.pointer = { x: 0, y: 0 };
+      this.worldPointers = /* @__PURE__ */ new Map();
+      this.touch = /* @__PURE__ */ new Map();
+      this.touchLatch = /* @__PURE__ */ new Set();
+      this.blocked = /* @__PURE__ */ new Set();
+      this.usingTouch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+      this.active = false;
+      addEventListener("keydown", (e) => {
+        const bound = Object.values(BINDS).some((l) => l.includes(e.code));
+        if (ACTIONS[e.code] && !e.repeat) {
+          if (onAction(ACTIONS[e.code], e)) e.preventDefault();
+        }
+        if (!this.active || !bound || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        this.usingTouch = false;
+        if (!e.repeat) {
+          this.keys.add(e.code);
+          this.latched.add(e.code);
+          this.blocked.delete(e.code);
+        }
+        if (BINDS.grapple.includes(e.code)) this.mouseSeen = false;
+      });
+      addEventListener("keyup", (e) => {
+        this.keys.delete(e.code);
+        this.blocked.delete(e.code);
+      });
+      addEventListener("blur", () => this.clear());
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!this.active) return;
+        e.preventDefault();
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch {
+        }
+        if (e.pointerType === "mouse") {
+          this.usingTouch = false;
+          if (e.button === 0) {
+            this.mouse = e.pointerId;
+            this.pointer = { x: e.clientX, y: e.clientY };
+            this.latched.add("mouse");
+            this.blocked.delete("mouse");
+          }
+        } else {
+          this.usingTouch = true;
+          this.worldPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          this.touchLatch.add("world");
+        }
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse") {
+          this.pointer = { x: e.clientX, y: e.clientY };
+          this.mouseSeen = true;
+        } else if (this.worldPointers.has(e.pointerId)) this.worldPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      });
+      const up = (e) => {
+        if (e.pointerId === this.mouse && (e.type !== "pointerup" || e.button === 0)) {
+          this.mouse = null;
+          this.blocked.delete("mouse");
+        }
+        this.worldPointers.delete(e.pointerId);
+        this.touch.delete(e.pointerId);
+        this.paintButtons();
+      };
+      addEventListener("pointerup", up);
+      addEventListener("pointercancel", up);
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    // On-screen buttons. Fingers can slide between left and right.
+    bindTouchPad(root) {
+      this.pad = root;
+      const at = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-btn]")?.dataset.btn;
+      root.addEventListener("pointerdown", (e) => {
+        const b = at(e);
+        if (!b) return;
+        e.preventDefault();
+        this.usingTouch = true;
+        try {
+          e.target.releasePointerCapture(e.pointerId);
+        } catch {
+        }
+        this.touch.set(e.pointerId, b);
+        this.touchLatch.add(b);
+        this.paintButtons();
+      });
+      addEventListener("pointermove", (e) => {
+        const cur = this.touch.get(e.pointerId);
+        if (cur !== "left" && cur !== "right") return;
+        const b = at(e);
+        if (b && (b === "left" || b === "right") && b !== cur) {
+          this.touch.set(e.pointerId, b);
+          this.paintButtons();
+        }
+      });
+      root.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    paintButtons() {
+      if (!this.pad) return;
+      const down = new Set(this.touch.values());
+      for (const el of this.pad.querySelectorAll("[data-btn]")) el.classList.toggle("held", down.has(el.dataset.btn));
+    }
+    clear() {
+      this.keys.clear();
+      this.latched.clear();
+      this.mouse = null;
+      this.worldPointers.clear();
+      this.touch.clear();
+      this.touchLatch.clear();
+      this.paintButtons();
+    }
+    // After a respawn, anything already held must be pressed again.
+    consumeHeld() {
+      for (const k of this.keys) this.blocked.add(k);
+      if (this.mouse !== null) this.blocked.add("mouse");
+      this.latched.clear();
+      this.touchLatch.clear();
+      this.touch.clear();
+      this.worldPointers.clear();
+      this.paintButtons();
+    }
+    held(code) {
+      return !this.blocked.has(code) && (this.keys.has(code) || this.latched.has(code));
+    }
+    read(screenToWorld) {
+      const any = (name) => BINDS[name].some((c) => this.held(c));
+      const btn = (name) => this.touchLatch.has(name) || [...this.touch.values()].includes(name);
+      const left = any("left") || btn("left"), right = any("right") || btn("right");
+      const up = any("up") || btn("up"), down = any("down") || btn("down");
+      const mouse = !this.blocked.has("mouse") && (this.mouse !== null || this.latched.has("mouse"));
+      const keyGrapple = any("grapple") || btn("grapple");
+      const finger = this.worldPointers.values().next().value;
+      let aim = null;
+      if (finger) aim = screenToWorld(finger.x, finger.y);
+      else if (mouse) aim = screenToWorld(this.pointer.x, this.pointer.y);
+      return {
+        move: (right ? 1 : 0) - (left ? 1 : 0),
+        reel: (down ? 1 : 0) - (up ? 1 : 0),
+        jump: any("jump") || btn("jump"),
+        grapple: mouse || keyGrapple || !!finger || this.touchLatch.has("world"),
+        aim
+      };
+    }
+    // Call once the sim has consumed at least one tick.
+    flush() {
+      this.latched.clear();
+      this.touchLatch.clear();
+    }
+  };
+  var isStarting = (i) => !!(i.move || i.jump || i.grapple);
+
+  // src/game/save.js
+  var KEY = "tether.save.v1";
+  var fresh = () => ({
+    version: 1,
+    levels: {},
+    // id -> { best, medals: {clear, swift, core}, deaths, attempts }
+    ghosts: {},
+    // id -> { time, data }
+    runs: {},
+    // speedrun id -> { time, splits }
+    settings: { sfx: 0.8, music: 0.5, shake: true, calm: false, ghost: true, unlockAll: false }
+  });
+  var Save = class {
+    constructor(storage) {
+      this.storage = storage;
+      this.ok = true;
+      this.data = fresh();
+      try {
+        this.storage || (this.storage = window.localStorage);
+        const raw = this.storage.getItem(KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d.version === 1) this.data = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings } };
+        }
+      } catch {
+        this.ok = false;
+      }
+    }
+    write() {
+      try {
+        this.storage.setItem(KEY, JSON.stringify(this.data));
+        this.ok = true;
+      } catch {
+        this.ok = false;
+      }
+    }
+    level(id) {
+      var _a;
+      return (_a = this.data.levels)[id] || (_a[id] = { best: null, medals: { clear: false, swift: false, core: false }, deaths: 0, attempts: 0 });
+    }
+    // Records a finished run and reports what changed.
+    complete(level, time, gotCore, ghost) {
+      const rec = this.level(level.id);
+      const before = { ...rec.medals };
+      const previous = rec.best;
+      const record = previous === null || time < previous;
+      rec.medals.clear = true;
+      if (time <= level.par) rec.medals.swift = true;
+      if (gotCore) rec.medals.core = true;
+      if (record) {
+        rec.best = time;
+        this.data.ghosts[level.id] = { time, data: ghost };
+      }
+      this.write();
+      const earned = Object.keys(rec.medals).filter((k) => rec.medals[k] && !before[k]);
+      return { record, previous, earned, medals: { ...rec.medals } };
+    }
+    saveRun(id, time, splits) {
+      const prev = this.data.runs[id];
+      const record = !prev || time < prev.time;
+      if (record) this.data.runs[id] = { time, splits };
+      this.write();
+      return { record, previous: prev || null };
+    }
+    reset() {
+      const settings = this.data.settings;
+      this.data = fresh();
+      this.data.settings = settings;
+      this.write();
+    }
+  };
+  function isUnlocked(save, levels, index) {
+    if (index === 0 || save.data.settings.unlockAll) return true;
+    return !!save.data.levels[levels[index - 1].id]?.medals.clear || !!save.data.levels[levels[index].id]?.medals.clear;
+  }
+  var medalCount = (save, levels) => levels.reduce((n, l) => {
+    const m = save.data.levels[l.id]?.medals;
+    return n + (m ? m.clear + m.swift + m.core : 0);
+  }, 0);
+
+  // src/levels/kit.js
+  var block = (x, y, w, h, extra = {}) => ({ x, y, w, h, ...extra });
+  var crumble = (x, y, w, h = 22) => ({ x, y, w, h, crumble: true });
+  var blinkBlock = (x, y, w, h, on, off, phase = 0) => ({ x, y, w, h, blink: { on, off, phase } });
+  var anchor = (x, y, extra = {}) => ({ x, y, ...extra });
+  var mover = (x, y, dx, dy, period, phase = 0) => ({ x, y, type: "moving", move: { type: "line", dx, dy, period, phase } });
+  var orbiter = (x, y, r, period, phase = 0, dir = 1) => ({ x, y, type: "moving", move: { type: "orbit", r, period, phase, dir } });
+  var fragile = (x, y) => ({ x, y, type: "fragile" });
+  var phased = (x, y, on, off, phase = 0) => ({ x, y, type: "phase", blink: { on, off, phase } });
+  var zip = (x, y) => ({ x, y, type: "zip" });
+  var spikes = (x, y, w, h, dir = "up") => ({ type: "spikes", x, y, w, h, dir });
+  var spikeFloor = (x, y, w) => spikes(x, y, w, 24, "up");
+  var spikeCeil = (x, y, w) => spikes(x, y, w, 24, "down");
+  var laser = (x1, y1, x2, y2, extra = {}) => ({ type: "laser", x1, y1, x2, y2, ...extra });
+  var timed = (on, off, phase = 0) => ({ blink: { on, off, phase } });
+  var saw = (x, y, r, move) => ({ type: "saw", x, y, r, move });
+  var line = (dx, dy, period, phase = 0) => ({ type: "line", dx, dy, period, phase });
+  var orbit = (r, period, phase = 0, dir = 1) => ({ type: "orbit", r, period, phase, dir });
+  var zone = (x, y, w, h, gx, gy) => ({ x, y, w, h, g: [gx, gy] });
+  var sign = (x, y, text, touch) => ({ x, y, text, touch });
+
+  // src/levels/world1.js
+  var world1_default = {
+    id: "skyline",
+    name: "Neon Skyline",
+    tagline: "Learn the line",
+    theme: "skyline",
+    levels: [
+      {
+        id: "s1",
+        name: "First Line",
+        difficulty: 1,
+        objective: "Swing across the rooftops to the gate.",
+        start: [140, 500],
+        exit: [2230, 424],
+        core: [1425, 330],
+        bounds: { x: -200, y: -300, w: 2700, h: 1180 },
+        solids: [
+          block(-60, 520, 440, 480),
+          block(780, 520, 300, 480),
+          block(1990, 470, 380, 530)
+        ],
+        anchors: [anchor(560, 270), anchor(1270, 270), anchor(1590, 260)],
+        hazards: [],
+        signs: [
+          sign(165, 590, "A D to run · SPACE to jump", "◀ ▶ to run · JUMP"),
+          sign(580, 640, "Hold CLICK or J to grapple · let go to fly", "Hold GRAPPLE · let go to fly"),
+          sign(1420, 610, "Catch the next anchor in mid-air", "Catch the next anchor in mid-air"),
+          sign(1425, 400, "CORE ◆ optional", "CORE ◆ optional")
+        ],
+        route: [[560, 460], [900, 480], [1270, 430], [1590, 420], [2230, 424]]
+      },
+      {
+        id: "s2",
+        name: "Momentum",
+        difficulty: 2,
+        objective: "Build speed on long ropes. A weak swing will fall short.",
+        start: [120, 540],
+        exit: [2610, 314],
+        core: [1560, 190],
+        bounds: { x: -200, y: -400, w: 3100, h: 1300 },
+        solids: [
+          block(-60, 560, 380, 440),
+          block(930, 500, 220, 500),
+          block(2400, 360, 360, 640)
+        ],
+        anchors: [anchor(570, 260), anchor(1420, 230), anchor(2040, 150)],
+        hazards: [spikeFloor(320, 800, 610), spikeFloor(1150, 800, 1250)],
+        signs: [
+          sign(620, 660, "Press A / D in rhythm to pump the swing", "Tap ◀ ▶ in rhythm to pump the swing"),
+          sign(1560, 660, "Release on the way up", "Release on the way up")
+        ],
+        route: [[570, 520], [1e3, 440], [1420, 480], [2040, 380], [2610, 314]]
+      },
+      {
+        id: "s3",
+        name: "Chain Reaction",
+        difficulty: 3,
+        objective: "Link grapple after grapple. Keep your rhythm.",
+        start: [120, 460],
+        exit: [3330, 424],
+        core: [2330, 560],
+        bounds: { x: -200, y: -400, w: 3800, h: 1300 },
+        solids: [
+          block(-60, 480, 340, 520),
+          block(1640, 540, 150, 460),
+          block(3150, 470, 340, 530),
+          block(2250, -200, 60, 330)
+        ],
+        anchors: [
+          anchor(460, 230),
+          anchor(760, 300),
+          anchor(1070, 200),
+          anchor(1390, 290),
+          anchor(1970, 250),
+          anchor(2290, 370),
+          anchor(2620, 220),
+          anchor(2930, 270)
+        ],
+        hazards: [spikeFloor(280, 770, 1360), spikeFloor(1790, 770, 1360), spikeCeil(2250, 130, 60)],
+        signs: [sign(760, 640, "The ring shows what you will catch", "The ring shows what you will catch")],
+        route: [[460, 440], [760, 460], [1070, 400], [1390, 460], [1710, 480], [1970, 440], [2290, 520], [2620, 420], [2930, 420], [3330, 424]]
+      },
+      {
+        id: "s4",
+        name: "Needle",
+        difficulty: 4,
+        objective: "Thread the gaps. Reel in to climb, reel out to dip.",
+        start: [120, 440],
+        exit: [2890, 424],
+        core: [1700, 505],
+        bounds: { x: -200, y: -400, w: 3400, h: 1300 },
+        solids: [
+          block(-60, 460, 340, 540),
+          // gate one: low slot
+          block(700, -300, 90, 610),
+          block(700, 520, 90, 480),
+          // gate two: high slot
+          block(1280, -300, 90, 480),
+          block(1280, 400, 90, 600),
+          // long throat
+          block(1900, -300, 220, 640),
+          block(1900, 540, 220, 460),
+          block(2720, 470, 340, 530)
+        ],
+        anchors: [
+          anchor(480, 220),
+          anchor(880, 250),
+          anchor(1130, 150),
+          anchor(1580, 240),
+          anchor(1860, 300),
+          anchor(2170, 280),
+          anchor(2480, 220)
+        ],
+        hazards: [
+          spikes(700, 310, 90, 22, "down"),
+          spikes(700, 498, 90, 22, "up"),
+          spikes(1280, 180, 90, 22, "down"),
+          spikes(1280, 378, 90, 22, "up"),
+          spikes(1900, 340, 220, 22, "down"),
+          spikes(1900, 518, 220, 22, "up"),
+          spikeFloor(280, 770, 420),
+          spikeFloor(790, 770, 490),
+          spikeFloor(1370, 770, 530),
+          spikeFloor(2120, 770, 600)
+        ],
+        signs: [sign(480, 650, "W / S shortens and lengthens the rope", "REEL ▲ ▼ changes rope length")],
+        route: [[480, 430], [745, 410], [960, 380], [1325, 290], [1580, 450], [1880, 440], [2010, 430], [2170, 440], [2480, 420], [2890, 424]]
+      }
+    ]
+  };
+
+  // src/levels/world2.js
+  var world2_default = {
+    id: "foundry",
+    name: "Ember Foundry",
+    tagline: "Nothing holds still",
+    theme: "foundry",
+    levels: [
+      {
+        id: "f1",
+        name: "Drift",
+        difficulty: 4,
+        objective: "Ride the carriers. Their speed becomes yours.",
+        start: [120, 460],
+        exit: [3050, 344],
+        core: [1750, 150],
+        bounds: { x: -200, y: -500, w: 3600, h: 1400 },
+        solids: [block(-60, 480, 340, 520), block(1340, 520, 160, 480), block(2880, 390, 340, 610)],
+        anchors: [
+          mover(440, 240, 280, 0, 3.6),
+          mover(1050, 160, 0, 220, 3),
+          mover(1700, 280, 260, -60, 3.4, 0.25),
+          mover(2340, 130, 0, 240, 2.8, 0.5),
+          anchor(2660, 200)
+        ],
+        hazards: [spikeFloor(280, 770, 1060), spikeFloor(1500, 770, 1380)],
+        signs: [sign(700, 650, "Moving anchors fling you if you time the release", "Moving anchors fling you if you time the release")],
+        route: [[580, 440], [1050, 420], [1420, 450], [1830, 440], [2340, 380], [2660, 390], [3050, 344]]
+      },
+      {
+        id: "f2",
+        name: "Flywheel",
+        difficulty: 5,
+        objective: "Steal momentum from the spinning arms.",
+        start: [120, 540],
+        exit: [2900, 244],
+        core: [1530, 130],
+        bounds: { x: -200, y: -500, w: 3500, h: 1400 },
+        solids: [block(-60, 560, 340, 440), block(1830, 500, 130, 500), block(2740, 290, 340, 710), block(870, 470, 80, 530)],
+        anchors: [
+          orbiter(520, 300, 120, 3.2, 0),
+          orbiter(1180, 280, 130, 3, 0.5, -1),
+          orbiter(1560, 270, 90, 2.4, 0.25),
+          anchor(2120, 250),
+          orbiter(2480, 210, 130, 2.8, 0.1, -1)
+        ],
+        hazards: [
+          spikeFloor(280, 770, 590),
+          spikeFloor(950, 770, 880),
+          spikeFloor(1960, 770, 780),
+          spikes(870, 448, 80, 22, "up")
+        ],
+        route: [[520, 500], [910, 380], [1180, 470], [1560, 430], [1890, 450], [2120, 440], [2480, 380], [2900, 244]]
+      },
+      {
+        id: "f3",
+        name: "Red Lines",
+        difficulty: 6,
+        objective: "Collect all three power cells, then escape. Watch the laser timing.",
+        start: [120, 480],
+        exit: [2940, 404],
+        shards: [[700, 480], [1560, 380], [2290, 500]],
+        core: [1120, 130],
+        bounds: { x: -200, y: -500, w: 3500, h: 1400 },
+        solids: [
+          block(-60, 500, 340, 500),
+          block(1e3, 540, 240, 460),
+          block(1880, 520, 150, 480),
+          block(2760, 450, 340, 550)
+        ],
+        anchors: [
+          anchor(500, 240),
+          anchor(850, 260),
+          anchor(1330, 220),
+          anchor(1700, 230),
+          anchor(2150, 270),
+          anchor(2520, 230)
+        ],
+        hazards: [
+          spikeFloor(280, 770, 720),
+          spikeFloor(1240, 770, 640),
+          spikeFloor(2030, 770, 730),
+          laser(850, 290, 850, 380, timed(1.2, 1.2)),
+          laser(1120, 200, 1120, 540, timed(1.1, 1.5, 0.35)),
+          laser(1560, 430, 1560, 700, timed(1.4, 1, 0.1)),
+          laser(1880, -100, 1880, 330, timed(1, 1.3, 0.6)),
+          laser(2420, 540, 2600, 540, timed(1.6, 1, 0.2)),
+          laser(2650, -100, 2650, 300)
+        ],
+        signs: [sign(640, 650, "Cells ● unlock the gate", "Cells ● unlock the gate")],
+        route: [[500, 450], [700, 480], [850, 460], [1060, 490], [1330, 420], [1560, 380], [1700, 430], [1950, 470], [2150, 480], [2290, 500], [2520, 430], [2940, 404]]
+      },
+      {
+        id: "f4",
+        name: "Meltdown",
+        difficulty: 6,
+        objective: "The floor crumbles and the anchors crack. Do not linger.",
+        start: [120, 440],
+        exit: [3e3, 324],
+        core: [1790, 180],
+        bounds: { x: -200, y: -500, w: 3600, h: 1400 },
+        solids: [
+          block(-60, 460, 300, 540),
+          crumble(740, 500, 140),
+          crumble(1420, 520, 120),
+          crumble(2120, 480, 110),
+          block(2840, 370, 340, 630)
+        ],
+        anchors: [
+          fragile(430, 210),
+          fragile(640, 260),
+          fragile(1050, 230),
+          fragile(1290, 260),
+          fragile(1680, 270),
+          fragile(1920, 300),
+          anchor(2320, 190),
+          fragile(2600, 220)
+        ],
+        hazards: [spikeFloor(240, 770, 2600)],
+        signs: [sign(520, 650, "Amber anchors shatter after a moment", "Amber anchors shatter after a moment")],
+        route: [[430, 430], [640, 450], [810, 450], [1050, 430], [1290, 450], [1480, 470], [1680, 450], [1920, 460], [2170, 430], [2320, 400], [2600, 400], [3e3, 324]]
+      }
+    ]
+  };
+
+  // src/levels/world3.js
+  var world3_default = {
+    id: "inversion",
+    name: "Inversion Spire",
+    tagline: "Down is negotiable",
+    theme: "inversion",
+    levels: [
+      {
+        id: "i1",
+        name: "Upturned",
+        difficulty: 5,
+        objective: "Cross the violet field, where you fall upward.",
+        start: [120, 540],
+        exit: [2910, 504],
+        core: [1520, 200],
+        bounds: { x: -200, y: -300, w: 3500, h: 1200 },
+        zones: [zone(620, -300, 1600, 1200, 0, -1)],
+        solids: [
+          block(-60, 560, 520, 440),
+          block(900, -300, 260, 360),
+          block(1700, -300, 200, 340),
+          block(2720, 550, 340, 450)
+        ],
+        anchors: [anchor(560, 340), anchor(820, 330), anchor(1360, 330), anchor(1660, 300), anchor(2040, 320), anchor(2420, 280)],
+        hazards: [
+          spikeCeil(620, -40, 280),
+          spikeCeil(1160, -40, 540),
+          spikeCeil(1900, -40, 320),
+          spikeFloor(460, 780, 2260),
+          spikes(1700, 40, 200, 22, "down")
+        ],
+        signs: [sign(330, 400, "Violet fields reverse gravity", "Violet fields reverse gravity")],
+        route: [[560, 460], [820, 200], [1060, 120], [1360, 180], [1660, 150], [2040, 170], [2420, 430], [2910, 504]]
+      },
+      {
+        id: "i2",
+        name: "Low Orbit",
+        difficulty: 6,
+        objective: "Weak gravity stretches every arc. Aim long, correct early.",
+        start: [120, 520],
+        exit: [3130, 284],
+        core: [1580, 110],
+        bounds: { x: -200, y: -600, w: 3700, h: 1500 },
+        zones: [zone(380, -600, 2420, 1500, 0, 0.32)],
+        solids: [
+          block(-60, 540, 340, 460),
+          block(1180, 480, 110, 520),
+          block(2960, 330, 340, 670),
+          block(1780, -600, 80, 760),
+          block(1780, 470, 80, 530)
+        ],
+        anchors: [anchor(450, 300), anchor(850, 250), anchor(1500, 280), anchor(2160, 220), anchor(2640, 260)],
+        hazards: [
+          spikeFloor(280, 780, 900),
+          spikeFloor(1290, 780, 490),
+          spikeFloor(1860, 780, 1100),
+          spikes(1780, 160, 80, 22, "down"),
+          spikes(1780, 448, 80, 22, "up"),
+          saw(1030, 190, 38, line(0, 240, 3.2)),
+          saw(2380, 140, 44, line(0, 300, 3.8, 0.4)),
+          saw(2880, 90, 36)
+        ],
+        route: [[450, 450], [850, 420], [1230, 430], [1500, 400], [1820, 320], [2160, 380], [2640, 360], [3130, 284]]
+      },
+      {
+        id: "i3",
+        name: "Switchback",
+        difficulty: 7,
+        objective: "Gravity flips three times. Plan each release for the next fall.",
+        start: [120, 520],
+        exit: [3180, 154],
+        core: [1650, 590],
+        bounds: { x: -200, y: -300, w: 3700, h: 1200 },
+        zones: [zone(640, -300, 640, 1200, 0, -1), zone(1920, -300, 640, 1200, 0, -1)],
+        solids: [
+          block(-60, 540, 340, 460),
+          block(1450, 560, 140, 440),
+          block(3e3, 200, 380, 800)
+        ],
+        anchors: [
+          anchor(450, 300),
+          anchor(790, 320),
+          anchor(1100, 300),
+          anchor(1420, 320),
+          anchor(1740, 330),
+          anchor(2060, 310),
+          anchor(2380, 320),
+          anchor(2740, 220)
+        ],
+        hazards: [
+          spikeCeil(640, 0, 640),
+          spikeCeil(1920, 0, 640),
+          spikeFloor(280, 780, 1170),
+          spikeFloor(1590, 780, 1410),
+          laser(950, 430, 950, 620, timed(1.2, 1.4)),
+          laser(1600, 30, 1600, 240, timed(1.5, 1, 0.3)),
+          laser(2220, 400, 2220, 640),
+          laser(2600, -60, 2600, 120)
+        ],
+        route: [[450, 440], [790, 180], [1100, 190], [1420, 460], [1740, 470], [2060, 180], [2380, 190], [2740, 360], [3180, 154]]
+      },
+      {
+        id: "i4",
+        name: "Phase Shift",
+        difficulty: 7,
+        objective: "Anchors and ledges fade in and out. Learn the beat.",
+        start: [120, 480],
+        exit: [3070, 384],
+        core: [1620, 140],
+        bounds: { x: -200, y: -500, w: 3600, h: 1400 },
+        solids: [
+          block(-60, 500, 340, 500),
+          blinkBlock(930, 520, 150, 22, 2.2, 1, 0),
+          blinkBlock(1900, 480, 140, 22, 2, 1.2, 0.4),
+          block(2900, 430, 340, 570)
+        ],
+        anchors: [
+          phased(470, 250, 2.4, 1, 0),
+          phased(740, 270, 2, 1.2, 0.7),
+          phased(1270, 240, 2.2, 1.2, 0.3),
+          phased(1620, 280, 1.8, 1.2, 0.85),
+          phased(2220, 220, 2.2, 1, 0.15),
+          phased(2480, 290, 1.8, 1.1, 0.6),
+          phased(2750, 220, 2.4, 0.9, 0.3)
+        ],
+        hazards: [spikeFloor(280, 780, 2620), laser(1450, 500, 1450, 700), laser(2370, -100, 2370, 150, timed(1.2, 1.2))],
+        signs: [sign(560, 650, "A fading ring warns before an anchor vanishes", "A fading ring warns before an anchor vanishes")],
+        route: [[470, 440], [740, 450], [1e3, 470], [1270, 440], [1620, 450], [1970, 430], [2220, 420], [2480, 440], [2750, 400], [3070, 384]]
+      }
+    ]
+  };
+
+  // src/levels/world4.js
+  var world4_default = {
+    id: "void",
+    name: "The Null Reach",
+    tagline: "Mastery or nothing",
+    theme: "void",
+    levels: [
+      {
+        id: "v1",
+        name: "Slingshot",
+        difficulty: 7,
+        objective: "Green anchors yank you through them. Choose where you come out.",
+        start: [120, 640],
+        exit: [3010, 154],
+        core: [1560, 100],
+        bounds: { x: -200, y: -600, w: 3500, h: 1600 },
+        solids: [
+          block(-60, 660, 340, 440),
+          block(940, 330, 180, 40),
+          block(1750, 610, 160, 40),
+          block(2850, 200, 340, 900),
+          block(1350, 250, 60, 850)
+        ],
+        anchors: [
+          zip(470, 430),
+          zip(720, 280),
+          anchor(1240, 120),
+          zip(1560, 230),
+          zip(2070, 480),
+          zip(2300, 320),
+          anchor(2600, 90)
+        ],
+        hazards: [
+          spikeFloor(280, 880, 1070),
+          spikeFloor(1410, 880, 1440),
+          spikes(1350, 228, 60, 22, "up"),
+          saw(1990, 230, 46),
+          saw(2470, 460, 56)
+        ],
+        signs: [sign(600, 740, "Hold to be yanked through", "Hold to be yanked through")],
+        route: [[470, 430], [720, 280], [1030, 290], [1380, 150], [1560, 230], [1830, 560], [2070, 480], [2300, 320], [2600, 270], [3010, 154]]
+      },
+      {
+        id: "v2",
+        name: "Sawmill",
+        difficulty: 8,
+        objective: "Every blade keeps time. Move between the beats.",
+        start: [120, 480],
+        exit: [3210, 384],
+        core: [2050, 600],
+        bounds: { x: -200, y: -500, w: 3700, h: 1400 },
+        solids: [block(-60, 500, 340, 500), block(1450, 500, 120, 500), block(3040, 430, 340, 570), block(2300, -500, 70, 640)],
+        anchors: [
+          anchor(480, 240),
+          anchor(800, 230),
+          mover(1100, 260, 160, 0, 3),
+          anchor(1760, 250),
+          orbiter(2070, 280, 80, 2.6),
+          anchor(2480, 270),
+          anchor(2820, 230)
+        ],
+        hazards: [
+          spikeFloor(280, 780, 1170),
+          spikeFloor(1570, 780, 1470),
+          saw(640, 330, 40, line(0, 250, 2.4)),
+          saw(960, 520, 46, line(0, -230, 2.8, 0.3)),
+          saw(1290, 260, 30, orbit(110, 2.6)),
+          saw(1900, 560, 42, line(0, -200, 2.2, 0.6)),
+          saw(2335, 190, 44, line(0, 140, 2)),
+          saw(2650, 380, 34, orbit(100, 2.4, 0.5, -1)),
+          spikes(2300, 140, 70, 22, "down")
+        ],
+        route: [[480, 440], [800, 430], [1100, 430], [1510, 440], [1760, 450], [2070, 460], [2330, 430], [2480, 440], [2820, 420], [3210, 384]]
+      },
+      {
+        id: "v3",
+        name: "Gauntlet",
+        difficulty: 9,
+        objective: "Everything at once. Take three cells to the gate.",
+        start: [120, 480],
+        exit: [3860, 304],
+        shards: [[900, 520], [2060, 150], [3100, 430]],
+        core: [2640, 130],
+        bounds: { x: -200, y: -500, w: 4350, h: 1400 },
+        zones: [zone(1620, -500, 720, 1400, 0, -1)],
+        solids: [
+          block(-60, 500, 340, 500),
+          crumble(1220, 540, 120),
+          block(2420, 530, 130, 470),
+          crumble(3230, 470, 110),
+          block(3690, 350, 340, 650)
+        ],
+        anchors: [
+          fragile(470, 250),
+          mover(700, 260, 220, 0, 2.8),
+          anchor(1420, 300),
+          anchor(1750, 320),
+          phased(2060, 300, 2, 1, 0.2),
+          anchor(2330, 320),
+          zip(2760, 270),
+          orbiter(3040, 240, 90, 2.4, 0.2),
+          fragile(3460, 220)
+        ],
+        hazards: [
+          spikeFloor(280, 780, 2140),
+          spikeFloor(2550, 780, 1140),
+          spikeCeil(1620, -20, 720),
+          saw(1090, 300, 38, line(0, 200, 2.2)),
+          laser(1900, 330, 1900, 560, timed(1, 1.2)),
+          laser(2200, -40, 2200, 130, timed(1.2, 1.1, 0.5)),
+          saw(2900, 520, 52),
+          laser(3300, 60, 3420, 60, { spin: { period: 3.2, phase: 0 } })
+        ],
+        route: [[470, 430], [700, 450], [900, 520], [1270, 500], [1420, 460], [1750, 180], [2060, 150], [2330, 180], [2480, 480], [2760, 300], [3100, 430], [3280, 420], [3460, 400], [3860, 304]]
+      },
+      {
+        id: "v4",
+        name: "Tether's End",
+        difficulty: 10,
+        objective: "The final line. No ground worth trusting.",
+        start: [120, 460],
+        exit: [4300, 204],
+        core: [2480, 560],
+        bounds: { x: -200, y: -600, w: 4800, h: 1550 },
+        zones: [zone(2780, -600, 660, 1550, 0, -1)],
+        solids: [
+          block(-60, 480, 300, 520),
+          block(1260, -600, 80, 790),
+          block(1260, 440, 80, 560),
+          crumble(2e3, 500, 100),
+          block(4150, 250, 340, 750)
+        ],
+        anchors: [
+          fragile(440, 230),
+          mover(680, 210, 0, 170, 2.2),
+          phased(980, 250, 1.8, 0.9, 0.1),
+          anchor(1180, 270),
+          zip(1560, 280),
+          orbiter(1820, 230, 80, 2.2, 0.4),
+          fragile(2260, 270),
+          mover(2480, 300, 170, 0, 2.4, 0.15),
+          anchor(2900, 320),
+          phased(3180, 330, 1.7, 0.9, 0.55),
+          anchor(3420, 300),
+          fragile(3720, 250),
+          zip(3980, 120)
+        ],
+        hazards: [
+          spikeFloor(240, 800, 1020),
+          spikeFloor(1340, 800, 1440),
+          spikeFloor(3440, 800, 710),
+          spikeCeil(2780, -40, 660),
+          spikes(1260, 190, 80, 22, "down"),
+          spikes(1260, 418, 80, 22, "up"),
+          saw(830, 560, 52),
+          laser(1700, 460, 1700, 800, timed(1.1, 1.1)),
+          saw(2130, 200, 36, line(0, 150, 2)),
+          laser(2780, 420, 2780, 640, timed(1, 1.2, 0.4)),
+          laser(3040, -60, 3040, 120, timed(1, 1)),
+          saw(3300, 450, 40),
+          saw(3860, 420, 54, line(0, -150, 2.4))
+        ],
+        route: [[440, 420], [680, 400], [980, 430], [1300, 320], [1560, 280], [1820, 420], [2050, 460], [2260, 440], [2480, 490], [2650, 450], [2900, 190], [3180, 180], [3420, 200], [3720, 420], [3980, 130], [4300, 204]]
+      }
+    ]
+  };
+
+  // src/levels/par.js
+  var PAR = {
+    "s1": 9,
+    "s2": 11.5,
+    "s3": 11.5,
+    "s4": 12.5,
+    "f1": 9,
+    "f2": 17,
+    "f3": 11.5,
+    "f4": 9.5,
+    "i1": 11.5,
+    "i2": 12.5,
+    "i3": 11,
+    "i4": 12.5,
+    "v1": 10,
+    "v2": 11,
+    "v3": 17,
+    "v4": 18
+  };
+
+  // src/levels/index.js
+  var WORLDS = [world1_default, world2_default, world3_default, world4_default];
+  var LEVELS = [];
+  WORLDS.forEach((world, wi) => {
+    world.levels.forEach((level, li) => {
+      level.solids || (level.solids = []);
+      level.anchors || (level.anchors = []);
+      level.hazards || (level.hazards = []);
+      level.zones || (level.zones = []);
+      level.signs || (level.signs = []);
+      level.world = wi;
+      level.number = li;
+      level.code = `${wi + 1}-${li + 1}`;
+      level.theme = world.theme;
+      level.par = PAR[level.id] || 30;
+      level.index = LEVELS.length;
+      LEVELS.push(level);
+    });
+  });
+
+  // src/game/ghost.js
+  var EVERY = 4;
+  var GhostRecorder = class {
+    constructor() {
+      this.data = [];
+    }
+    record(sim) {
+      if (sim.tick % EVERY === 0 || sim.done) this.data.push(Math.round(sim.p.x), Math.round(sim.p.y), sim.rope ? sim.rope.i : -1);
+    }
+  };
+  var GhostPlayer = class {
+    constructor(data) {
+      this.data = data;
+    }
+    sample(tick) {
+      const f = Math.max(0, tick / EVERY - 1), i = Math.floor(f), n = this.data.length / 3;
+      if (i >= n) return null;
+      const j = Math.min(i + 1, n - 1), k = f - i, d = this.data;
+      return { x: d[i * 3] + (d[j * 3] - d[i * 3]) * k, y: d[i * 3 + 1] + (d[j * 3 + 1] - d[i * 3 + 1]) * k, anchor: d[i * 3 + 2] };
+    }
+  };
+
+  // src/game/game.js
+  var RESPAWN_DELAY = 0.5;
+  var RUNS = [
+    ...WORLDS.map((w, i) => ({ id: w.id, name: w.name, world: i, levels: LEVELS.filter((l) => l.world === i).map((l) => l.index) })),
+    { id: "all", name: "Full Campaign", world: null, levels: LEVELS.map((l) => l.index) }
+  ];
+  var Game = class {
+    constructor({ renderer, audio, input, save, ui }) {
+      Object.assign(this, { renderer, audio, input, save, ui });
+      this.state = "menu";
+      this.speed = 1;
+      this.acc = 0;
+      this.wall = 0;
+      this.last = performance.now();
+      this.showPreview(LEVELS[0]);
+      this.applySettings();
+    }
+    applySettings() {
+      const s = this.save.data.settings;
+      this.audio.setVolumes({ sfx: s.sfx, music: s.music });
+      this.renderer.options = { shake: s.shake, calm: s.calm };
+    }
+    // A level drawn behind the menus.
+    showPreview(level) {
+      this.level = level;
+      this.sim = createSim(level);
+      this.prev = { x: this.sim.p.x, y: this.sim.p.y };
+      this.renderer.setLevel(level);
+      this.renderer.snapCamera(this.sim);
+      this.audio.setTheme(THEMES[level.theme]);
+      this.ghost = null;
+      this.checkpoint = null;
+      this.menuTime = 0;
+    }
+    start(index, { practice = false, run = null } = {}) {
+      this.showPreview(LEVELS[index]);
+      this.practice = practice;
+      this.run = run;
+      this.speed = 1;
+      this.sessionDeaths = 0;
+      this.input.active = true;
+      this.input.clear();
+      this.newAttempt(true);
+      this.ui.enterPlay(this);
+    }
+    startRun(id) {
+      const def = RUNS.find((r) => r.id === id);
+      const run = { id, name: def.name, levels: def.levels, at: 0, ticks: 0, splits: [], deaths: 0 };
+      this.start(def.levels[0], { run });
+    }
+    newAttempt(first = false) {
+      const cp = this.practice && this.checkpoint;
+      this.sim = cp ? cloneSim(cp.sim) : createSim(this.level);
+      if (cp && !this.sim.rope) this.sim.prevGrapple = this.sim.prevJump = false;
+      this.prev = { x: this.sim.p.x, y: this.sim.p.y };
+      this.recorder = new GhostRecorder();
+      if (cp) this.recorder.data = cp.ghost.slice();
+      const stored = this.save.data.ghosts[this.level.id];
+      this.ghost = stored && this.save.data.settings.ghost ? new GhostPlayer(stored.data) : null;
+      this.state = "ready";
+      this.counted = false;
+      this.deadFor = 0;
+      this.acc = 0;
+      this.renderer.respawnFx(this.sim);
+      this.input.consumeHeld();
+      if (!first) this.audio.play({ type: "respawn" });
+      this.ui.onState(this);
+    }
+    restart() {
+      if (this.state === "menu") return;
+      if (this.state === "paused") this.ui.closeOverlay();
+      if (this.state === "done") {
+        if (this.run) return;
+        this.ui.closeOverlay();
+        this.input.active = true;
+      }
+      this.newAttempt();
+    }
+    // Restarting a speedrun from the pause menu goes back to its first level.
+    restartRun() {
+      if (this.run) {
+        this.ui.closeOverlay();
+        this.startRun(this.run.id);
+      }
+    }
+    pause() {
+      if (this.state !== "ready" && this.state !== "running" && this.state !== "dead") return;
+      this.resumeTo = this.state;
+      this.state = "paused";
+      this.input.active = false;
+      this.input.clear();
+      this.audio.wind(0);
+      this.ui.showPause(this);
+    }
+    resume() {
+      if (this.state !== "paused") return;
+      this.ui.closeOverlay();
+      this.state = this.resumeTo;
+      this.input.active = true;
+      this.input.consumeHeld();
+      this.last = performance.now();
+    }
+    quit() {
+      this.state = "menu";
+      this.input.active = false;
+      this.input.clear();
+      this.audio.wind(0);
+      const level = this.level;
+      this.run = null;
+      this.practice = false;
+      this.showPreview(level);
+      this.ui.exitPlay();
+    }
+    setCheckpoint() {
+      if (!this.practice || this.state !== "running" && this.state !== "ready" || this.sim.dead) return;
+      this.checkpoint = { sim: cloneSim(this.sim), ghost: this.recorder.data.slice(), x: this.sim.p.x, y: this.sim.p.y };
+      this.audio.play({ type: "shard" });
+      this.ui.toast("Checkpoint set");
+    }
+    clearCheckpoint() {
+      if (!this.practice || !this.checkpoint) return;
+      this.checkpoint = null;
+      this.ui.toast("Checkpoint cleared");
+      this.newAttempt();
+    }
+    cycleSpeed() {
+      if (!this.practice) return;
+      this.speed = this.speed === 1 ? 0.75 : this.speed === 0.75 ? 0.5 : 1;
+      this.ui.toast(`Game speed ${this.speed * 100}%`);
+      this.ui.onState(this);
+    }
+    toggleGhost() {
+      const s = this.save.data.settings;
+      s.ghost = !s.ghost;
+      this.save.write();
+      const stored = this.save.data.ghosts[this.level.id];
+      this.ghost = stored && s.ghost ? new GhostPlayer(stored.data) : null;
+      this.ui.toast(s.ghost ? stored ? "Ghost shown" : "Ghost on. Finish this level to record one." : "Ghost hidden");
+    }
+    tick(input) {
+      const sim = this.sim;
+      this.prev = { x: sim.p.x, y: sim.p.y };
+      step(sim, input);
+      for (const e of sim.events) {
+        this.renderer.onEvent(e, sim);
+        this.audio.play(e);
+      }
+      if (this.run) this.run.ticks++;
+      if (!sim.dead) this.recorder.record(sim);
+      if (sim.dead) this.onDeath();
+      else if (sim.done) this.onFinish();
+    }
+    onDeath() {
+      this.state = "dead";
+      this.deadFor = 0;
+      this.sessionDeaths++;
+      if (this.run) this.run.deaths++;
+      if (!this.practice) {
+        this.save.level(this.level.id).deaths++;
+        this.save.write();
+      }
+      this.audio.wind(0);
+      this.input.consumeHeld();
+      this.ui.onState(this);
+      try {
+        if (this.input.usingTouch && this.renderer.options.shake) navigator.vibrate?.(35);
+      } catch {
+      }
+    }
+    onFinish() {
+      this.state = "done";
+      this.audio.wind(0);
+      const time = this.sim.tick / HZ;
+      const result = { level: this.level, time, core: this.sim.core, practice: this.practice, deaths: this.sessionDeaths };
+      if (!this.practice) Object.assign(result, this.save.complete(this.level, time, this.sim.core, this.recorder.data));
+      const run = this.run;
+      if (run) {
+        run.splits.push(run.ticks / HZ);
+        const prev = this.save.data.runs[run.id];
+        result.split = { total: run.ticks / HZ, delta: prev ? run.ticks / HZ - prev.splits[run.at] : null };
+        if (run.at === run.levels.length - 1) result.run = { ...run, time: run.ticks / HZ, ...this.save.saveRun(run.id, run.ticks / HZ, run.splits) };
+        else this.advance = 1.7;
+      }
+      this.ui.onState(this);
+      this.finishDelay = 0.85;
+      this.result = result;
+    }
+    nextInRun() {
+      const run = this.run;
+      run.at++;
+      this.ui.closeOverlay();
+      this.start(run.levels[run.at], { run });
+    }
+    frame(now) {
+      let dt = Math.min(0.1, Math.max(0, (now - this.last) / 1e3));
+      this.last = now;
+      this.wall += dt;
+      const r = this.renderer;
+      if (this.state === "menu") {
+        this.menuTime += dt;
+        const b = this.level.bounds, span = this.level.exit[0] - this.level.start[0];
+        r.cam.x = this.level.start[0] + span * (1 - Math.cos(this.menuTime * 0.09)) / 2;
+        r.cam.y = 330 + Math.sin(this.menuTime * 0.13) * 40 + b.y * 0;
+        r.pos = { x: this.sim.p.x, y: this.sim.p.y };
+        r.draw(this.sim, { wall: this.wall, alpha: 1, running: false, target: -1 });
+        return;
+      }
+      if (this.state === "paused") dt = 0;
+      const input = this.input.active ? this.input.read((x, y) => r.screenToWorld(x, y)) : NO_INPUT;
+      if (this.state === "ready" && isStarting(input)) {
+        this.state = "running";
+        this.acc = DT;
+        if (!this.practice && !this.counted) {
+          this.save.level(this.level.id).attempts++;
+          this.counted = true;
+        }
+        this.ui.onState(this);
+      }
+      if (this.state === "running") {
+        this.acc += dt * this.speed;
+        let ran = false;
+        while (this.acc >= DT && this.state === "running") {
+          this.acc -= DT;
+          this.tick(input);
+          ran = true;
+        }
+        if (ran) this.input.flush();
+        if (this.state === "running") this.audio.wind(Math.hypot(this.sim.p.vx, this.sim.p.vy));
+      } else if (this.state === "dead") {
+        this.deadFor += dt;
+        if (this.deadFor > RESPAWN_DELAY || this.deadFor > 0.12 && isStarting(input)) this.newAttempt();
+      } else if (this.state === "done") {
+        if (this.finishDelay > 0) {
+          this.finishDelay -= dt;
+          if (this.finishDelay <= 0 && (!this.run || this.result.run)) {
+            this.input.active = false;
+            this.input.clear();
+            this.ui.showResults(this, this.result);
+          } else if (this.finishDelay <= 0) this.ui.showSplit(this, this.result);
+        }
+        if (this.run && !this.result.run && (this.advance -= dt) <= 0) this.nextInRun();
+      }
+      const alpha = this.state === "running" || this.resumeTo === "running" && this.state === "paused" ? Math.min(1, this.acc / DT) : 1;
+      r.update(dt, this.sim, alpha, this.prev);
+      const live = this.state === "ready" || this.state === "running";
+      r.draw(this.sim, {
+        wall: this.wall,
+        alpha,
+        running: this.state === "running",
+        target: live && !this.sim.rope ? pickTarget(this.sim, input.aim || !this.input.mouseSeen || this.input.usingTouch ? input : { ...input, aim: r.screenToWorld(this.input.pointer.x, this.input.pointer.y) }) : -1,
+        ghost: this.ghost,
+        prediction: this.practice && !!this.sim.rope,
+        checkpoint: this.practice ? this.checkpoint : null,
+        coreBanked: this.save.data.levels[this.level.id]?.medals.core,
+        touch: this.input.usingTouch
+      });
+      this.ui.hud(this);
+    }
+    get shardCount() {
+      return shardTotal(this.level);
+    }
+    loop() {
+      const f = (now) => {
+        this.frame(now);
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    }
+  };
+
+  // src/ui/ui.js
+  var $ = (id) => document.getElementById(id);
+  function fmt(t) {
+    if (t === null || t === void 0) return "--.--";
+    const cs = Math.round(t * 100);
+    const m = Math.floor(cs / 6e3), s = ((cs - m * 6e3) / 100).toFixed(2);
+    return m ? `${m}:${s.padStart(5, "0")}` : s;
+  }
+  var delta = (d) => `${d <= 0 ? "−" : "+"}${Math.abs(d).toFixed(2)}`;
+  var MEDALS = [["clear", "Finish", () => "Reach the gate"], ["swift", "Swift", (l) => `Finish in ${fmt(l.par)} or less`], ["core", "Core", () => "Take the core and finish"]];
+  var medalIcon = (k, on) => `<i class="medal ${k} ${on ? "on" : ""}" aria-hidden="true"></i>`;
+  var pips = (n) => `<span class="pips" role="img" aria-label="Difficulty ${n} of 10">${Array.from({ length: 10 }, (_, i) => `<b class="${i < n ? "on" : ""}"></b>`).join("")}</span>`;
+  var rank = (n) => ["", "Gentle", "Easy", "Moderate", "Tricky", "Demanding", "Hard", "Severe", "Brutal", "Expert", "Extreme"][n];
+  var UI = class {
+    constructor() {
+      this.screen = $("screen");
+      this.overlay = $("overlay");
+      this.world = 0;
+      this.selected = 0;
+      this.view = "title";
+    }
+    bind(game) {
+      this.game = game;
+      document.addEventListener("click", (e) => {
+        const el = e.target.closest("[data-act]");
+        if (!el || el.disabled) return;
+        game.audio.unlock();
+        game.audio.play({ type: "ui" });
+        this.act(el.dataset.act, el.dataset.arg);
+      });
+      document.addEventListener("input", (e) => {
+        const key = e.target.dataset?.setting;
+        if (!key) return;
+        const s = game.save.data.settings;
+        s[key] = e.target.type === "checkbox" ? e.target.checked : Number(e.target.value);
+        game.save.write();
+        game.applySettings();
+      });
+      this.show("title");
+    }
+    act(act, arg) {
+      const g = this.game;
+      const actions = {
+        go: () => this.show(arg),
+        world: () => {
+          this.world = Number(arg);
+          const first = LEVELS.find((l) => l.world === this.world);
+          this.pick(first.index);
+        },
+        pick: () => this.pick(Number(arg)),
+        play: () => g.start(Number(arg)),
+        practice: () => g.start(Number(arg), { practice: true }),
+        continue: () => g.start(this.nextLevel()),
+        run: () => g.startRun(arg),
+        resume: () => g.resume(),
+        restart: () => g.restart(),
+        restartRun: () => g.restartRun(),
+        pause: () => g.pause(),
+        quit: () => g.quit(),
+        next: () => {
+          this.closeOverlay();
+          g.start(Number(arg));
+        },
+        retry: () => {
+          this.closeOverlay();
+          g.input.active = true;
+          g.newAttempt();
+        },
+        practiceHere: () => {
+          this.closeOverlay();
+          g.start(g.level.index, { practice: true });
+        },
+        checkpoint: () => g.setCheckpoint(),
+        clearCheckpoint: () => g.clearCheckpoint(),
+        slowmo: () => g.cycleSpeed(),
+        ghost: () => g.toggleGhost(),
+        pauseSettings: () => this.panel(`<h2>Settings</h2>${this.settingsRows()}<div class="row"><button data-act="pauseBack" class="primary">Done</button></div>`),
+        pauseBack: () => this.showPause(g),
+        askReset: () => {
+          $("reset-zone").innerHTML = '<span>Erase every record, medal and ghost?</span><button data-act="reset" class="danger">Erase progress</button><button data-act="go" data-arg="settings">Keep it</button>';
+        },
+        reset: () => {
+          g.save.reset();
+          this.show("settings");
+          this.toast("Progress erased");
+        },
+        fullscreen: () => {
+          const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+          if (!p) this.toast("Fullscreen is not available here");
+          else p.catch(() => this.toast("Fullscreen is not available here"));
+        }
+      };
+      actions[act]?.();
+    }
+    // Keyboard shortcuts coming from the input layer. Returns true if handled.
+    key(action) {
+      const g = this.game;
+      if (action === "pause") {
+        if (g.state === "paused") g.resume();
+        else if (g.state === "menu") {
+          if (this.view !== "title") this.show("title");
+        } else if (g.state === "done") {
+          if (!g.run || g.result.run) g.quit();
+        } else g.pause();
+        return true;
+      }
+      if (g.state === "menu") return false;
+      if (action === "restart") {
+        if (g.state === "done") {
+          if (!g.run || g.result.run) {
+            if (g.result.run) g.restartRun();
+            else this.act("retry");
+          }
+        } else g.restart();
+        return true;
+      }
+      if (g.state === "paused" || g.state === "done") return false;
+      this.act(action);
+      return true;
+    }
+    nextLevel() {
+      const s = this.game.save;
+      const i = LEVELS.findIndex((l, k) => isUnlocked(s, LEVELS, k) && !s.data.levels[l.id]?.medals.clear);
+      return i >= 0 ? i : 0;
+    }
+    show(view) {
+      this.view = view;
+      this.overlay.hidden = true;
+      this.screen.hidden = false;
+      this.screen.dataset.view = view;
+      this.screen.innerHTML = this[`view_${view}`]();
+      this.screen.scrollTop = 0;
+      if (view !== "levels") this.accent(this.game.level.theme);
+      this.screen.querySelector(".primary")?.focus({ preventScroll: true });
+    }
+    accent(theme) {
+      const th = THEMES[theme];
+      document.documentElement.style.setProperty("--accent", th.edge);
+      document.documentElement.style.setProperty("--accent2", th.accent);
+    }
+    view_title() {
+      const s = this.game.save, done = LEVELS.filter((l2) => s.data.levels[l2.id]?.medals.clear).length;
+      const n = this.nextLevel(), l = LEVELS[n];
+      return `<div class="title">
+      <h1 aria-label="Tether"><span>TETHER</span></h1>
+      <p class="lede">Hook. Swing. Let go at the right moment.</p>
+      <nav class="menu">
+        <button class="primary big" data-act="continue">${done ? "Continue" : "Play"}<small>${l.code} ${l.name}</small></button>
+        <button data-act="go" data-arg="levels">Levels</button>
+        <button data-act="go" data-arg="speedrun">Speedrun</button>
+        <button data-act="go" data-arg="records">Records</button>
+        <button data-act="go" data-arg="help">How to play</button>
+        <button data-act="go" data-arg="settings">Settings</button>
+      </nav>
+      <p class="stat">${done} of ${LEVELS.length} levels cleared · ${medalCount(s, LEVELS)} of ${LEVELS.length * 3} medals${s.ok ? "" : " · <em>this browser is blocking storage, so progress will not be kept</em>"}</p>
+    </div>`;
+    }
+    pick(index) {
+      this.selected = index;
+      this.world = LEVELS[index].world;
+      const g = this.game;
+      if (g.level !== LEVELS[index]) g.showPreview(LEVELS[index]);
+      this.accent(LEVELS[index].theme);
+      this.screen.innerHTML = this.view_levels();
+      this.screen.querySelector(`[data-act="pick"][data-arg="${index}"]`)?.focus({ preventScroll: true });
+    }
+    header(title, extra = "") {
+      return `<header><button class="back" data-act="go" data-arg="title">‹ Back</button><h2>${title}</h2>${extra}</header>`;
+    }
+    view_levels() {
+      const s = this.game.save;
+      if (LEVELS[this.selected].world !== this.world) this.selected = LEVELS.find((l) => l.world === this.world).index;
+      const w = WORLDS[this.world], sel = LEVELS[this.selected], rec = s.data.levels[sel.id];
+      this.accent(w.theme);
+      const open = isUnlocked(s, LEVELS, sel.index);
+      return `<div class="page">${this.header("Levels", `<span class="stat">${medalCount(s, LEVELS)} / ${LEVELS.length * 3} medals</span>`)}
+      <div class="worlds" role="tablist">${WORLDS.map((x, i) => {
+        const list = LEVELS.filter((l) => l.world === i);
+        const locked = !isUnlocked(s, LEVELS, list[0].index);
+        return `<button role="tab" aria-selected="${i === this.world}" class="world" style="--w:${THEMES[x.theme].edge}" data-act="world" data-arg="${i}"><b>${i + 1}. ${x.name}</b><small>${locked ? "Locked" : `${medalCount(s, list)} / ${list.length * 3} medals`}</small></button>`;
+      }).join("")}</div>
+      <div class="select">
+        <ol class="cards">${w.levels.map((l) => {
+        const r = s.data.levels[l.id], unlocked = isUnlocked(s, LEVELS, l.index);
+        return `<li><button class="card ${l.index === this.selected ? "sel" : ""} ${unlocked ? "" : "locked"}" data-act="pick" data-arg="${l.index}">
+            <span class="code">${l.code}</span><b>${l.name}</b>
+            <span class="meta">${unlocked ? `${MEDALS.map(([k]) => medalIcon(k, r?.medals[k])).join("")}<time>${fmt(r?.best ?? null)}</time>` : "Locked"}</span></button></li>`;
+      }).join("")}</ol>
+        <section class="detail" aria-live="polite">
+          <p class="tag">${w.name} · ${w.tagline}</p>
+          <h3>${sel.name}</h3>
+          <p>${sel.objective}</p>
+          <div class="diff">${pips(sel.difficulty)}<span>${rank(sel.difficulty)} · ${sel.difficulty}/10</span></div>
+          <ul class="medals">${MEDALS.map(([k, name, how]) => `<li class="${rec?.medals[k] ? "got" : ""}">${medalIcon(k, rec?.medals[k])}<b>${name}</b><span>${how(sel)}</span></li>`).join("")}</ul>
+          <dl><div><dt>Best time</dt><dd>${fmt(rec?.best ?? null)}</dd></div><div><dt>Target</dt><dd>${fmt(sel.par)}</dd></div><div><dt>Deaths</dt><dd>${rec?.deaths ?? 0}</dd></div></dl>
+          ${open ? `<div class="row"><button class="primary" data-act="play" data-arg="${sel.index}">Play</button><button data-act="practice" data-arg="${sel.index}">Practice</button></div>` : `<p class="note">Finish ${LEVELS[sel.index - 1].code} ${LEVELS[sel.index - 1].name} to unlock.</p>`}
+        </section>
+      </div></div>`;
+    }
+    view_speedrun() {
+      const s = this.game.save;
+      return `<div class="page narrow">${this.header("Speedrun")}
+      <p>Clear a set of levels back to back. The clock adds up every attempt while you are moving, so each death costs time. It stops while a level is waiting for your first input.</p>
+      <ul class="runs">${RUNS.map((r) => {
+        const open = s.data.settings.unlockAll || r.levels.every((i) => s.data.levels[LEVELS[i].id]?.medals.clear);
+        const best = s.data.runs[r.id];
+        return `<li><div><b>${r.name}</b><small>${r.levels.length} levels · best <time>${fmt(best?.time ?? null)}</time></small></div>
+          <button ${open ? "" : "disabled"} data-act="run" data-arg="${r.id}">${open ? "Start run" : "Clear every level first"}</button></li>`;
+      }).join("")}</ul></div>`;
+    }
+    view_records() {
+      const s = this.game.save;
+      return `<div class="page narrow">${this.header("Records")}
+      <div class="scroll"><table><thead><tr><th>Level</th><th>Best</th><th>Target</th><th>Medals</th><th>Tries</th><th>Deaths</th></tr></thead><tbody>
+      ${LEVELS.map((l) => {
+        const r = s.data.levels[l.id];
+        return `<tr><td><span class="code">${l.code}</span> ${l.name}</td><td>${fmt(r?.best ?? null)}</td><td>${fmt(l.par)}</td><td class="nowrap">${MEDALS.map(([k]) => medalIcon(k, r?.medals[k])).join("")}</td><td>${r?.attempts ?? 0}</td><td>${r?.deaths ?? 0}</td></tr>`;
+      }).join("")}
+      </tbody></table></div>
+      <h3>Speedruns</h3>
+      <div class="scroll"><table><thead><tr><th>Run</th><th>Best</th></tr></thead><tbody>${RUNS.map((r) => `<tr><td>${r.name}</td><td>${fmt(s.data.runs[r.id]?.time ?? null)}</td></tr>`).join("")}</tbody></table></div></div>`;
+    }
+    view_help() {
+      const k = (...a) => a.map((x) => `<kbd>${x}</kbd>`).join(" ");
+      return `<div class="page narrow">${this.header("How to play")}
+      <div class="scroll"><table><thead><tr><th>Action</th><th>Keyboard and mouse</th><th>Touch</th></tr></thead><tbody>
+      <tr><td>Grapple (hold)</td><td>Mouse button aims at the anchor nearest the pointer. ${k("J")} ${k("K")} ${k("Shift")} pick one for you.</td><td>GRAPPLE picks for you, or touch near an anchor.</td></tr>
+      <tr><td>Run, steer, pump</td><td>${k("A", "D")} or ${k("←", "→")}</td><td>◀ ▶</td></tr>
+      <tr><td>Reel rope</td><td>${k("W", "S")} or ${k("↑", "↓")}</td><td>▲ ▼</td></tr>
+      <tr><td>Jump</td><td>${k("Space")}</td><td>JUMP</td></tr>
+      <tr><td>Restart</td><td>${k("R")}</td><td>↻</td></tr>
+      <tr><td>Pause</td><td>${k("Esc")} or ${k("P")}</td><td>Ⅱ</td></tr>
+      <tr><td>Practice tools</td><td>${k("C")} set checkpoint, ${k("X")} clear, ${k("T")} speed, ${k("G")} ghost</td><td>Buttons at the top</td></tr>
+      </tbody></table></div>
+      <h3>Moving well</h3>
+      <ul class="tips">
+        <li>The white ring marks the anchor you will catch.</li>
+        <li>Push in the direction of the swing to build speed. Pushing against it brakes.</li>
+        <li>Let go while rising. A swing through a wide enough arc gives a small launch bonus.</li>
+        <li>Reel in near the bottom of a swing to climb and speed up.</li>
+        <li>Practice mode draws where you will fly if you let go now.</li>
+      </ul>
+      <h3>Anchors</h3>
+      <ul class="tips legend">
+        <li><b style="--c:#6ef2ff">Round</b> stays put. <b style="--c:#6ef2ff">Square</b> moves and hands you its speed.</li>
+        <li><b style="--c:#ffb43d">Amber diamond</b> shatters shortly after you hook it.</li>
+        <li><b style="--c:#b8a4ff">Violet ring</b> fades in and out on a timer.</li>
+        <li><b style="--c:#5dff7e">Green pulse</b> yanks you through it.</li>
+      </ul></div>`;
+    }
+    settingsRows() {
+      const s = this.game.save.data.settings;
+      const range = (k, label) => `<label>${label}<input type="range" id="set-${k}" min="0" max="1" step="0.05" value="${s[k]}" data-setting="${k}"></label>`;
+      const check = (k, label) => `<label class="check"><input type="checkbox" id="set-${k}" ${s[k] ? "checked" : ""} data-setting="${k}">${label}</label>`;
+      return `<div class="settings">${range("music", "Music volume")}${range("sfx", "Effects volume")}${check("shake", "Screen shake")}${check("calm", "Reduced effects (less motion and flashing)")}${check("ghost", "Show ghost of your best run")}</div>`;
+    }
+    view_settings() {
+      const s = this.game.save.data.settings;
+      return `<div class="page narrow">${this.header("Settings")}${this.settingsRows()}
+      <div class="settings"><label class="check"><input type="checkbox" id="set-unlockAll" ${s.unlockAll ? "checked" : ""} data-setting="unlockAll">Unlock every level and run (for exploring)</label></div>
+      <div class="row"><button data-act="fullscreen">Toggle fullscreen</button></div>
+      <p class="note">Progress is saved in this browser on this device.</p>
+      <div class="row" id="reset-zone"><button class="danger" data-act="askReset">Erase progress</button></div></div>`;
+    }
+    // --- In play -------------------------------------------------------------
+    enterPlay(game) {
+      this.screen.hidden = true;
+      this.overlay.hidden = true;
+      $("hud").hidden = false;
+      document.body.classList.add("playing");
+      this.accent(game.level.theme);
+      document.activeElement?.blur?.();
+      $("hud-name").innerHTML = `<span class="code">${game.level.code}</span> ${game.level.name}`;
+      $("practice-bar").hidden = !game.practice;
+      $("banner").hidden = false;
+      $("banner").innerHTML = `<b>${game.level.name}</b><span>${game.level.objective}</span>`;
+      this.hudCache = {};
+      this.onState(game);
+    }
+    exitPlay() {
+      $("hud").hidden = true;
+      $("touch").hidden = true;
+      document.body.classList.remove("playing");
+      const l = this.game.level;
+      this.selected = l.index;
+      this.world = l.world;
+      this.show("levels");
+    }
+    onState(game) {
+      if (game.state === "menu") return;
+      if (game.state === "running") $("banner").hidden = true;
+      const hint = $("hint");
+      hint.hidden = game.state !== "ready";
+      const upright = game.input.usingTouch && innerHeight > innerWidth;
+      hint.textContent = upright ? "Move to start · turn sideways to see further" : game.practice && game.checkpoint ? "Move to resume from your checkpoint" : "Move, jump or grapple to start";
+      const rec = game.save.data.levels[game.level.id];
+      $("hud-sub").textContent = game.run ? `${game.run.name} · ${game.run.at + 1} of ${game.run.levels.length} · deaths ${game.run.deaths}` : game.practice ? `Practice · ${game.speed * 100}% speed · no records` : `Best ${fmt(rec?.best ?? null)} · Target ${fmt(game.level.par)}`;
+    }
+    hud(game) {
+      const t = game.run ? game.run.ticks / 120 : game.sim.tick / 120;
+      const total = game.shardCount;
+      const got = total ? game.level.shards.filter((_, i) => game.sim.shards & 1 << i).length : 0;
+      const next = { time: fmt(t), items: `${total ? `<span class="cells">Cells ${got}/${total}</span>` : ""}${game.sim.core ? '<span class="core">◆ Core</span>' : ""}`, level: game.run ? fmt(game.sim.tick / 120) : "", touch: game.input.usingTouch && game.state !== "done" && game.state !== "paused" };
+      const c = this.hudCache;
+      if (c.time !== next.time) $("timer").textContent = next.time;
+      if (c.items !== next.items) $("hud-items").innerHTML = next.items;
+      if (c.level !== next.level) $("split").textContent = next.level ? `level ${next.level}` : "";
+      if (c.touch !== next.touch) {
+        $("touch").hidden = !next.touch;
+        document.body.classList.toggle("touching", next.touch);
+      }
+      this.hudCache = next;
+    }
+    panel(html) {
+      this.overlay.hidden = false;
+      this.overlay.innerHTML = `<div class="panel" role="dialog" aria-modal="true">${html}</div>`;
+      this.overlay.querySelector(".primary")?.focus({ preventScroll: true });
+    }
+    closeOverlay() {
+      this.overlay.hidden = true;
+      this.overlay.innerHTML = "";
+      document.activeElement?.blur?.();
+    }
+    showPause(game) {
+      this.panel(`<h2>Paused</h2><p>${game.level.code} ${game.level.name}. ${game.level.objective}</p>
+      <div class="stack"><button class="primary" data-act="resume">Resume</button>
+      <button data-act="restart">Restart level</button>
+      ${game.run ? '<button data-act="restartRun">Restart run</button>' : game.practice ? "" : '<button data-act="practiceHere">Switch to practice</button>'}
+      <button data-act="pauseSettings">Settings</button>
+      <button data-act="quit">${game.run ? "Abandon run" : "Level select"}</button></div>`);
+    }
+    showSplit(game, result) {
+      const d = result.split.delta;
+      this.toast(`${game.level.name} cleared · ${fmt(result.split.total)}${d === null ? "" : ` (${delta(d)})`}`);
+    }
+    showResults(game, r) {
+      const l = r.level, next = LEVELS[l.index + 1];
+      if (r.run) {
+        const run = r.run;
+        this.panel(`<p class="tag">${run.name}</p><h2>Run complete</h2><p class="time">${fmt(run.time)}</p>
+        <p>${run.record ? "New personal best" : `Best ${fmt(game.save.data.runs[run.id].time)}`}${run.previous ? ` (${delta(run.time - run.previous.time)})` : ""} · ${run.deaths} deaths</p>
+        <div class="scroll"><table><tbody>${run.levels.map((i, k) => `<tr><td>${LEVELS[i].code} ${LEVELS[i].name}</td><td>${fmt(run.splits[k] - (run.splits[k - 1] || 0))}</td><td>${fmt(run.splits[k])}</td></tr>`).join("")}</tbody></table></div>
+        <div class="row"><button class="primary" data-act="restartRun">Run again</button><button data-act="quit">Level select</button></div>`);
+        return;
+      }
+      const medals = r.practice ? '<p class="note">Practice runs do not set records or earn medals.</p>' : `<ul class="medals">${MEDALS.map(([k, name, how]) => `<li class="${r.medals[k] ? "got" : ""} ${r.earned.includes(k) ? "new" : ""}">${medalIcon(k, r.medals[k])}<b>${name}</b><span>${r.earned.includes(k) ? "Earned now" : how(l)}</span></li>`).join("")}</ul>`;
+      const status = r.practice ? "" : r.record ? r.previous === null ? "First clear" : `New best (${delta(r.time - r.previous)})` : `${delta(r.time - r.previous)} from your best of ${fmt(r.previous)}`;
+      const canNext = next && !r.practice && isUnlocked(game.save, LEVELS, next.index);
+      this.panel(`<p class="tag">${l.code} ${l.name}</p><h2>${r.practice ? "Practice clear" : next ? "Level clear" : "Final line complete"}</h2>
+      <p class="time">${fmt(r.time)}</p><p>${status}${status ? " · " : ""}${r.deaths} ${r.deaths === 1 ? "death" : "deaths"} this session</p>${medals}
+      <div class="row">${canNext ? `<button class="primary" data-act="next" data-arg="${next.index}">Next level</button>` : ""}
+      ${r.practice ? `<button class="primary" data-act="play" data-arg="${l.index}">Play for real</button>` : ""}
+      <button ${!canNext && !r.practice ? 'class="primary"' : ""} data-act="retry">Retry</button><button data-act="quit">Level select</button></div>`);
+    }
+    toast(text) {
+      const el = $("toast");
+      el.textContent = text;
+      el.hidden = false;
+      clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => el.hidden = true, 1600);
+    }
+  };
+
+  // src/main.js
+  function boot() {
+    const canvas = document.getElementById("game");
+    const save = new Save();
+    if (!save.data.levels || !Object.keys(save.data.levels).length) {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) save.data.settings.calm = true;
+    }
+    const renderer = new Renderer(canvas);
+    const audio = new AudioEngine();
+    const ui = new UI();
+    const input = new Input(canvas, (action) => ui.key(action));
+    const game = new Game({ renderer, audio, input, save, ui });
+    input.bindTouchPad(document.getElementById("touch"));
+    ui.bind(game);
+    const resize = () => renderer.resize();
+    addEventListener("resize", resize);
+    new ResizeObserver(resize).observe(canvas);
+    const unlock = () => audio.unlock();
+    addEventListener("pointerdown", unlock);
+    addEventListener("keydown", unlock);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        game.pause();
+        audio.ctx?.suspend().catch(() => {
+        });
+      } else audio.ctx?.resume().catch(() => {
+      });
+    });
+    addEventListener("blur", () => {
+      if (game.state === "running") game.pause();
+    });
+    game.loop();
+    window.TETHER = game;
+  }
+  boot();
+})();
+</script>
+</html>
